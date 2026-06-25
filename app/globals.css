@@ -60,10 +60,10 @@ body {
   display: none;
 }
 
-/* Gently warm the detailed raster basemap toward the cream theme while keeping
-   it crisp and legible. Only the tile canvas is filtered — markers are not. */
+/* Lock the basemap to pure black & white. Only the tile canvas is filtered —
+   marker DOM overlays (ink pins, gold selection) keep their colour. */
 .sx-map .maplibregl-canvas {
-  filter: sepia(0.16) saturate(0.92) brightness(1.01) contrast(1.02);
+  filter: grayscale(1) contrast(1.05) brightness(1.02);
 }
 
 /* ---- Map pins (dark ink icon badge, gold when selected) ---- */

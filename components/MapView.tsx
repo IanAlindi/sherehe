@@ -5,29 +5,82 @@ import maplibregl from "maplibre-gl";
 import { CATEGORY_META, MARKER_INK, type KenyaEvent } from "@/lib/types";
 import { formatDate, formatPrice } from "@/lib/format";
 
-// Lightweight raster basemap (no labels) — loads fast and reliably, unlike the
-// heavier vector style (which needs glyphs + sprites + vector tiles). We warm
-// it to a cream, illustrated tone with a CSS filter on the canvas.
-const CREAM = "#F1ECE0";
-const RASTER_STYLE: maplibregl.StyleSpecification = {
-  version: 8,
-  sources: {
-    base: {
-      type: "raster",
-      tiles: [
-        "https://a.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}@2x.png",
-        "https://b.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}@2x.png",
-        "https://c.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}@2x.png",
-      ],
-      tileSize: 256,
-      attribution: "© OpenStreetMap contributors © CARTO",
-    },
-  },
-  layers: [
-    { id: "bg", type: "background", paint: { "background-color": CREAM } },
-    { id: "base", type: "raster", source: "base" },
-  ],
-};
+// Free, no-key vector basemap (OpenMapTiles schema) — gives us building
+// footprints with heights, plus place-name labels across the country. We
+// restyle it to black & white and extrude the buildings into a 3D city.
+const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+
+// Recolor every layer to black & white and add 3D extruded buildings.
+function stylizeBW(map: maplibregl.Map) {
+  const layers = map.getStyle()?.layers ?? [];
+  for (const l of layers) {
+    const id = l.id;
+    try {
+      if (l.type === "background") {
+        map.setPaintProperty(id, "background-color", "#ffffff");
+      } else if (l.source === "ne2_shaded") {
+        // Natural-earth relief: keep only a faint grey wash for pencil texture.
+        map.setPaintProperty(id, "raster-saturation", -1);
+        map.setPaintProperty(id, "raster-opacity", 0.1);
+      } else if (l.type === "fill") {
+        if (/water/i.test(id)) {
+          map.setPaintProperty(id, "fill-color", "#e4e4e4");
+        } else if ((l as { "source-layer"?: string })["source-layer"] === "building") {
+          map.setPaintProperty(id, "fill-color", "#f3f3f3");
+          map.setPaintProperty(id, "fill-outline-color", "#c8c8c8");
+        } else {
+          map.setPaintProperty(id, "fill-color", "#f7f7f7");
+        }
+      } else if (l.type === "line") {
+        const major = /motorway|trunk|primary|main|highway/i.test(id);
+        map.setPaintProperty(id, "line-color", major ? "#2a2a2a" : "#a6a6a6");
+      } else if (l.type === "symbol") {
+        map.setPaintProperty(id, "text-color", "#161616");
+        map.setPaintProperty(id, "text-halo-color", "#ffffff");
+        map.setPaintProperty(id, "text-halo-width", 1.5);
+      }
+    } catch {
+      /* layer may not support a property — ignore */
+    }
+  }
+
+  // 3D extruded buildings — white blocks, shaded by the scene light so faces
+  // read as a hand-sketched grey-scale city.
+  if (!map.getLayer("building-3d")) {
+    map.addLayer({
+      id: "building-3d",
+      type: "fill-extrusion",
+      source: "openmaptiles",
+      "source-layer": "building",
+      minzoom: 12.5,
+      paint: {
+        "fill-extrusion-color": "#fcfcfc",
+        "fill-extrusion-height": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          12.5,
+          0,
+          14,
+          ["coalesce", ["get", "render_height"], ["get", "height"], 6],
+        ],
+        "fill-extrusion-base": [
+          "coalesce",
+          ["get", "render_min_height"],
+          ["get", "min_height"],
+          0,
+        ],
+        "fill-extrusion-opacity": 0.92,
+      },
+    });
+  }
+  map.setLight({
+    anchor: "viewport",
+    color: "#ffffff",
+    intensity: 0.45,
+    position: [1.5, 210, 28],
+  });
+}
 
 function dotSize(e: KenyaEvent): number {
   const top = e.priceTo ?? e.priceFrom ?? 3000;
@@ -129,18 +182,25 @@ export default function MapView({
     if (!containerRef.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: RASTER_STYLE,
+      style: STYLE_URL,
       center: [37.9, 0.5],
       zoom: 5.3,
+      pitch: 45,
+      bearing: -14,
+      hash: true, // deep-linkable #zoom/lat/lng/bearing/pitch
       attributionControl: { compact: true },
-      maxZoom: 16,
+      maxZoom: 18,
+      maxPitch: 68,
       minZoom: 4,
     });
     map.addControl(
-      new maplibregl.NavigationControl({ showCompass: false }),
+      new maplibregl.NavigationControl({ visualizePitch: true }),
       "bottom-right"
     );
-    map.on("load", () => map.resize());
+    map.on("load", () => {
+      stylizeBW(map);
+      map.resize();
+    });
     popupRef.current = new maplibregl.Popup({
       closeButton: false,
       closeOnClick: false,
@@ -181,18 +241,27 @@ export default function MapView({
         markersRef.current.set(e.id, marker);
       }
 
-      if (!didFitRef.current && events.length) {
+      if (!didFitRef.current && events.length && !window.location.hash.slice(1)) {
+        // Open centred on the busiest area at city zoom so the 3D buildings are
+        // visible straight away (they render from ~z12.5).
         const cluster = densestCluster(events);
-        const b = new maplibregl.LngLatBounds();
-        cluster.forEach((e) => b.extend([e.lng, e.lat]));
-        map.resize(); // ensure the container has real dimensions before fitting
-        // On mobile the bottom sheet covers the lower ~half, so pad the bottom
-        // heavily to keep the cluster in the visible upper portion.
+        const cx =
+          cluster.reduce((s, e) => s + e.lng, 0) / cluster.length;
+        const cy =
+          cluster.reduce((s, e) => s + e.lat, 0) / cluster.length;
+        map.resize();
         const mobile = window.innerWidth < 1024;
-        const padding = mobile
-          ? { top: 70, bottom: Math.round(window.innerHeight * 0.46), left: 36, right: 36 }
-          : { top: 100, bottom: 100, left: 90, right: 130 };
-        map.fitBounds(b, { padding, maxZoom: 12.5, duration: 0 });
+        map.jumpTo({
+          center: [cx, cy],
+          zoom: mobile ? 13.4 : 14,
+          pitch: 52,
+          bearing: -16,
+          // Nudge the centre up so the city sits above the bottom sheet (mobile)
+          // or beside the rail (desktop).
+          padding: mobile
+            ? { top: 0, bottom: Math.round(window.innerHeight * 0.42), left: 0, right: 0 }
+            : { top: 0, bottom: 0, left: 0, right: 120 },
+        });
         didFitRef.current = true;
       }
     };
@@ -235,8 +304,9 @@ export default function MapView({
     const mobile = window.innerWidth < 1024;
     map.flyTo({
       center: [e.lng, e.lat],
-      zoom: Math.max(map.getZoom(), 12),
-      duration: 1400,
+      zoom: Math.max(map.getZoom(), 15.5), // close enough to reveal 3D buildings
+      pitch: 55,
+      duration: 1600,
       curve: 1.42,
       easing: (t) => 1 - Math.pow(1 - t, 3),
       essential: true,
