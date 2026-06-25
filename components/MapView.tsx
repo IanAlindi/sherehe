@@ -1,0 +1,248 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import maplibregl from "maplibre-gl";
+import { CATEGORY_META, MARKER_INK, type KenyaEvent } from "@/lib/types";
+import { formatDate, formatPrice } from "@/lib/format";
+
+// Lightweight raster basemap (no labels) — loads fast and reliably, unlike the
+// heavier vector style (which needs glyphs + sprites + vector tiles). We warm
+// it to a cream, illustrated tone with a CSS filter on the canvas.
+const CREAM = "#F1ECE0";
+const RASTER_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    base: {
+      type: "raster",
+      tiles: [
+        "https://a.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}@2x.png",
+        "https://b.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}@2x.png",
+        "https://c.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}@2x.png",
+      ],
+      tileSize: 256,
+      attribution: "© OpenStreetMap contributors © CARTO",
+    },
+  },
+  layers: [
+    { id: "bg", type: "background", paint: { "background-color": CREAM } },
+    { id: "base", type: "raster", source: "base" },
+  ],
+};
+
+function dotSize(e: KenyaEvent): number {
+  const top = e.priceTo ?? e.priceFrom ?? 3000;
+  return Math.round(28 + Math.min(top / 25000, 1) * 8); // 28 – 36px badge
+}
+
+// White line-icons per category, drawn inside the red pin badge.
+const ICONS: Record<string, string> = {
+  Concert:
+    '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  Festival:
+    '<polygon points="12 2 14.6 8.6 21.5 9 16 13.4 18 20.5 12 16.5 6 20.5 8 13.4 2.5 9 9.4 8.6"/>',
+  Nightlife: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+  Comedy:
+    '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+  Arts:
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  Food:
+    '<path d="M8 22h8"/><path d="M12 15v7"/><path d="M5 3h14l-1 7a6 6 0 0 1-12 0z"/>',
+  Sports:
+    '<path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 4H4v2a3 3 0 0 0 3 3"/><path d="M17 4h3v2a3 3 0 0 1-3 3"/><path d="M10 18h4v3h-4z"/><path d="M8 21h8"/>',
+};
+
+// Find the busiest area (most events within ~40km) so we can open zoomed in on
+// it rather than showing the whole country half-empty.
+function densestCluster(events: KenyaEvent[]): KenyaEvent[] {
+  if (events.length <= 2) return events;
+  const R = 0.35; // degrees (~38km)
+  let best = events[0];
+  let bestCount = -1;
+  for (const a of events) {
+    let n = 0;
+    for (const b of events) {
+      if (Math.abs(a.lat - b.lat) < R && Math.abs(a.lng - b.lng) < R) n++;
+    }
+    if (n > bestCount) {
+      bestCount = n;
+      best = a;
+    }
+  }
+  return events.filter(
+    (e) => Math.abs(e.lat - best.lat) < R && Math.abs(e.lng - best.lng) < R
+  );
+}
+
+function pinHTML(category: string, size: number): string {
+  const icon = ICONS[category] ?? ICONS.Concert;
+  return `<span class="sx-pin__ring"></span><span class="sx-pin__badge" style="width:${size}px;height:${size}px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>`;
+}
+
+function popupHTML(e: KenyaEvent): string {
+  const { day, month, time } = formatDate(e.date);
+  const accent = CATEGORY_META[e.category].accent;
+  const price = formatPrice(e.priceFrom, e.priceTo, e.currency).replace(
+    "KES ",
+    "KSh "
+  );
+  const thumb = e.image
+    ? `<div class="sx-pop__img" style="background-image:url('${e.image.replace(
+        "w=1200",
+        "w=480"
+      )}')"></div>`
+    : "";
+  return `
+    <div class="sx-pop">
+      ${thumb}
+      <div class="sx-pop__body">
+        <span class="sx-pop__cat"><i style="background:${accent}"></i>${CATEGORY_META[e.category].label}</span>
+        <p class="sx-pop__title">${e.title}</p>
+        <p class="sx-pop__meta">${e.venue} · ${e.city}</p>
+        <p class="sx-pop__meta"><b>${day} ${month}</b>${time ? " · " + time : ""} &nbsp;·&nbsp; ${price}</p>
+      </div>
+    </div>`;
+}
+
+export default function MapView({
+  events,
+  selectedId,
+  hoveredId,
+  onSelect,
+  onHover,
+}: {
+  events: KenyaEvent[];
+  selectedId: string | null;
+  hoveredId: string | null;
+  onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
+  const popupRef = useRef<maplibregl.Popup | null>(null);
+  const didFitRef = useRef(false);
+  const cbRef = useRef({ onSelect, onHover });
+  cbRef.current = { onSelect, onHover };
+
+  // Init map once
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: RASTER_STYLE,
+      center: [37.9, 0.5],
+      zoom: 5.3,
+      attributionControl: { compact: true },
+      maxZoom: 16,
+      minZoom: 4,
+    });
+    map.addControl(
+      new maplibregl.NavigationControl({ showCompass: false }),
+      "bottom-right"
+    );
+    map.on("load", () => map.resize());
+    popupRef.current = new maplibregl.Popup({
+      closeButton: false,
+      closeOnClick: false,
+      offset: 16,
+      className: "sx-popup",
+      maxWidth: "248px",
+    });
+    mapRef.current = map;
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Sync markers with events + frame them once
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const add = () => {
+      markersRef.current.forEach((m) => m.remove());
+      markersRef.current.clear();
+
+      for (const e of events) {
+        const el = document.createElement("div");
+        el.className = "sx-pin";
+        el.style.setProperty("--accent", MARKER_INK);
+        el.innerHTML = pinHTML(e.category, dotSize(e));
+        el.addEventListener("mouseenter", () => cbRef.current.onHover(e.id));
+        el.addEventListener("mouseleave", () => cbRef.current.onHover(null));
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          cbRef.current.onSelect(e.id);
+        });
+        const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+          .setLngLat([e.lng, e.lat])
+          .addTo(map);
+        markersRef.current.set(e.id, marker);
+      }
+
+      if (!didFitRef.current && events.length) {
+        const cluster = densestCluster(events);
+        const b = new maplibregl.LngLatBounds();
+        cluster.forEach((e) => b.extend([e.lng, e.lat]));
+        map.resize(); // ensure the container has real dimensions before fitting
+        // On mobile the bottom sheet covers the lower ~half, so pad the bottom
+        // heavily to keep the cluster in the visible upper portion.
+        const mobile = window.innerWidth < 1024;
+        const padding = mobile
+          ? { top: 70, bottom: Math.round(window.innerHeight * 0.46), left: 36, right: 36 }
+          : { top: 100, bottom: 100, left: 90, right: 130 };
+        map.fitBounds(b, { padding, maxZoom: 12.5, duration: 0 });
+        didFitRef.current = true;
+      }
+    };
+
+    // Add markers once the map is ready, so the container is properly sized and
+    // projection is valid (otherwise pins collapse to the corner).
+    if (map.loaded()) add();
+    else map.once("load", add);
+  }, [events]);
+
+  // Hover preview popup (driven by hoveredId, so list hover works too)
+  useEffect(() => {
+    const map = mapRef.current;
+    const popup = popupRef.current;
+    if (!map || !popup) return;
+
+    markersRef.current.forEach((m, id) =>
+      m.getElement().classList.toggle("is-hover", id === hoveredId)
+    );
+
+    const e = events.find((x) => x.id === hoveredId);
+    if (e && hoveredId !== selectedId) {
+      popup.setLngLat([e.lng, e.lat]).setHTML(popupHTML(e)).addTo(map);
+    } else {
+      popup.remove();
+    }
+  }, [hoveredId, selectedId, events]);
+
+  // Highlight + smoothly fly to selection
+  useEffect(() => {
+    const map = mapRef.current;
+    markersRef.current.forEach((m, id) =>
+      m.getElement().classList.toggle("is-active", id === selectedId)
+    );
+    if (!map || !selectedId) return;
+    const e = events.find((x) => x.id === selectedId);
+    if (!e) return;
+    // Offset the centre so the pin lands clear of the detail UI: above the
+    // bottom sheet on mobile, beside the bottom-left card on desktop.
+    const mobile = window.innerWidth < 1024;
+    map.flyTo({
+      center: [e.lng, e.lat],
+      zoom: Math.max(map.getZoom(), 12),
+      duration: 1400,
+      curve: 1.42,
+      easing: (t) => 1 - Math.pow(1 - t, 3),
+      essential: true,
+      offset: mobile ? [0, -window.innerHeight * 0.2] : [-60, 20],
+    });
+  }, [selectedId, events]);
+
+  return <div ref={containerRef} className="sx-map absolute inset-0" />;
+}
