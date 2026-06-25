@@ -126,6 +126,16 @@ function densestCluster(events: KenyaEvent[]): KenyaEvent[] {
   );
 }
 
+/** Centroid of the busiest cluster — our default map centre. */
+function clusterCenter(events: KenyaEvent[]): { lng: number; lat: number } | null {
+  if (!events.length) return null;
+  const c = densestCluster(events);
+  return {
+    lng: c.reduce((s, e) => s + e.lng, 0) / c.length,
+    lat: c.reduce((s, e) => s + e.lat, 0) / c.length,
+  };
+}
+
 function pinHTML(category: string, size: number): string {
   const icon = ICONS[category] ?? ICONS.Concert;
   return `<span class="sx-pin__ring"></span><span class="sx-pin__badge" style="width:${size}px;height:${size}px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>`;
@@ -180,13 +190,17 @@ export default function MapView({
   // Init map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+    // Default view: zoomed into the busiest cluster of events at city zoom so
+    // the 3D buildings are visible immediately (hash, if present, overrides).
+    const startMobile = window.innerWidth < 1024;
+    const c0 = clusterCenter(events);
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: STYLE_URL,
-      center: [37.9, 0.5],
-      zoom: 5.3,
-      pitch: 45,
-      bearing: -14,
+      center: c0 ? [c0.lng, c0.lat] : [37.9, 0.5],
+      zoom: c0 ? (startMobile ? 13.6 : 14.2) : 5.3,
+      pitch: c0 ? 52 : 40,
+      bearing: -16,
       hash: true, // deep-linkable #zoom/lat/lng/bearing/pitch
       attributionControl: { compact: true },
       maxZoom: 18,
@@ -199,6 +213,13 @@ export default function MapView({
     );
     map.on("load", () => {
       stylizeBW(map);
+      // Keep the city above the bottom sheet (mobile) / beside the rail (desktop).
+      const mobile = window.innerWidth < 1024;
+      map.setPadding(
+        mobile
+          ? { top: 0, bottom: Math.round(window.innerHeight * 0.42), left: 0, right: 0 }
+          : { top: 0, bottom: 0, left: 0, right: 120 }
+      );
       map.resize();
     });
     popupRef.current = new maplibregl.Popup({
@@ -241,28 +262,34 @@ export default function MapView({
         markersRef.current.set(e.id, marker);
       }
 
+      // The constructor already opens on the busiest cluster in 3D. If the user
+      // grants location and has events near them, glide there instead.
       if (!didFitRef.current && events.length && !window.location.hash.slice(1)) {
-        // Open centred on the busiest area at city zoom so the 3D buildings are
-        // visible straight away (they render from ~z12.5).
-        const cluster = densestCluster(events);
-        const cx =
-          cluster.reduce((s, e) => s + e.lng, 0) / cluster.length;
-        const cy =
-          cluster.reduce((s, e) => s + e.lat, 0) / cluster.length;
-        map.resize();
-        const mobile = window.innerWidth < 1024;
-        map.jumpTo({
-          center: [cx, cy],
-          zoom: mobile ? 13.4 : 14,
-          pitch: 52,
-          bearing: -16,
-          // Nudge the centre up so the city sits above the bottom sheet (mobile)
-          // or beside the rail (desktop).
-          padding: mobile
-            ? { top: 0, bottom: Math.round(window.innerHeight * 0.42), left: 0, right: 0 }
-            : { top: 0, bottom: 0, left: 0, right: 120 },
-        });
         didFitRef.current = true;
+        if (typeof navigator !== "undefined" && navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const { latitude: ulat, longitude: ulng } = pos.coords;
+              const near = events.filter(
+                (e) =>
+                  Math.abs(e.lat - ulat) < 0.6 && Math.abs(e.lng - ulng) < 0.6
+              );
+              if (!near.length) return; // no events nearby — stay on the cluster
+              const nx = near.reduce((s, e) => s + e.lng, 0) / near.length;
+              const ny = near.reduce((s, e) => s + e.lat, 0) / near.length;
+              const mobile = window.innerWidth < 1024;
+              map.easeTo({
+                center: [nx, ny],
+                zoom: mobile ? 13.8 : 14.4,
+                pitch: 55,
+                bearing: -16,
+                duration: 1500,
+              });
+            },
+            () => {},
+            { enableHighAccuracy: false, timeout: 5000, maximumAge: 600000 }
+          );
+        }
       }
     };
 
