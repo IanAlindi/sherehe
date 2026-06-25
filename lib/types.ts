@@ -39,20 +39,20 @@ export interface NewsItem {
   summary?: string;
 }
 
-// Muted, editorial tones — used only as small accents (list dots, labels).
-// Map pins are a single dark ink for a calm, premium read; gold marks selection.
+// Monochrome greys to match the black & white map — used as small list/label
+// dots. Map pins are a single ink; gold marks selection.
 export const CATEGORY_META: Record<
   EventCategory,
   { label: string; accent: string }
 > = {
-  Concert: { label: "Concert", accent: "#4A6178" },
-  Festival: { label: "Festival", accent: "#9C7B3E" },
-  Nightlife: { label: "Nightlife", accent: "#4A4668" },
-  Comedy: { label: "Comedy", accent: "#4A6B5E" },
-  Arts: { label: "Arts & Culture", accent: "#6E5644" },
-  Food: { label: "Food & Drink", accent: "#7A5A3F" },
-  Sports: { label: "Sports", accent: "#3F5566" },
+  Concert: { label: "Concert", accent: "#2A2A2A" },
+  Festival: { label: "Festival", accent: "#454545" },
+  Nightlife: { label: "Nightlife", accent: "#343434" },
+  Comedy: { label: "Comedy", accent: "#565656" },
+  Arts: { label: "Arts & Culture", accent: "#3D3D3D" },
+  Food: { label: "Food & Drink", accent: "#4B4B4B" },
+  Sports: { label: "Sports", accent: "#5A5A5A" },
 };
 
-export const MARKER_INK = "#211C18";
+export const MARKER_INK = "#1A1A1A";
 export const MARKER_GOLD = "#B0894A";

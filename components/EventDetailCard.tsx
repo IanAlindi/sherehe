@@ -17,7 +17,7 @@ export default function EventDetailCard({
     <div className="pointer-events-auto w-full max-w-[440px] animate-fade-up overflow-hidden rounded-2xl border border-line bg-paper shadow-card lg:w-[340px]">
       {/* Visual */}
       <div
-        className="relative h-40 w-full bg-[#2A2622]"
+        className="relative h-40 w-full bg-[#1f1f1f]"
         style={
           event.image
             ? { background: `center/cover no-repeat url(${event.image})` }

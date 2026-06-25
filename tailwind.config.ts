@@ -8,20 +8,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Editorial cream / ivory canvas
-        canvas: "#F4F1EA",
-        paper: "#FBF9F4",
-        ink: "#1A1714",
-        muted: "#6B6356",
-        line: "#E2DCD0",
-        // Warm gold accent (highlights / selected state) — replaces the old red
+        // Black & white scheme — matches the monochrome 3D map
+        canvas: "#F1F1EF",
+        paper: "#FFFFFF",
+        ink: "#141414",
+        muted: "#6E6E6E",
+        line: "#E6E6E6",
+        // Warm gold accent (highlights / selected state) — the single accent
         signal: {
           DEFAULT: "#B0894A",
           soft: "#C9A95F",
           dark: "#8A6B2E",
         },
         gold: "#B0894A",
-        clay: "#8A7E6B",
+        clay: "#9B9B9B",
       },
       fontFamily: {
         serif: ["var(--font-fraunces)", "Georgia", "serif"],

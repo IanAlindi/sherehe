@@ -319,7 +319,7 @@ function EventRow({
         <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-canvas">
           {event.image && (
             <span
-              className="absolute inset-0 bg-cover bg-center transition duration-500 group-hover:scale-105"
+              className="absolute inset-0 bg-cover bg-center grayscale transition duration-500 group-hover:scale-105 group-hover:grayscale-0"
               style={{ backgroundImage: `url(${event.image.replace("w=1200", "w=200")})` }}
             />
           )}
