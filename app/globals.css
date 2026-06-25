@@ -73,57 +73,86 @@ body {
   position: absolute;
   top: 0;
   left: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   cursor: pointer;
   animation: sx-enter 0.5s ease both;
 }
 @keyframes sx-enter {
   from {
     opacity: 0;
+    transform: scale(0.85);
   }
   to {
     opacity: 1;
+    transform: scale(1);
   }
 }
-.sx-pin__badge {
+/* Snapchat-style poster thumbnail */
+.sx-pin__card {
   display: grid;
   place-items: center;
-  border-radius: 9999px;
-  color: #ffffff;
-  background: var(--accent, #211c18);
-  border: 2px solid #ffffff;
-  box-shadow: 0 5px 14px -3px rgba(26, 23, 20, 0.5);
+  width: 46px;
+  height: 56px;
+  border-radius: 13px;
+  overflow: hidden;
+  background-color: #1a1a1a;
+  background-size: cover;
+  background-position: center;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.3s ease, background 0.3s ease;
+    box-shadow 0.3s ease, border-color 0.3s ease;
 }
-.sx-pin__badge svg {
-  width: 52%;
-  height: 52%;
+.sx-pin__card--empty {
+  color: #ffffff;
 }
-.sx-pin:hover .sx-pin__badge,
-.sx-pin.is-hover .sx-pin__badge {
+.sx-pin__card svg {
+  width: 42%;
+  height: 42%;
+}
+/* Pointer */
+.sx-pin__tail {
+  width: 0;
+  height: 0;
+  margin-top: -2px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 9px solid #ffffff;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.22));
+  transition: border-top-color 0.3s ease;
+}
+.sx-pin:hover .sx-pin__card,
+.sx-pin.is-hover .sx-pin__card {
+  transform: translateY(-2px) scale(1.08);
+  box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.5);
+}
+.sx-pin.is-active .sx-pin__card {
+  border-color: #b0894a; /* gold — selected */
   transform: translateY(-2px) scale(1.12);
-  box-shadow: 0 10px 20px -5px rgba(26, 23, 20, 0.5);
+  box-shadow: 0 12px 24px -6px rgba(176, 137, 74, 0.55);
 }
-.sx-pin.is-active .sx-pin__badge {
-  background: #b0894a; /* gold — selected */
-  transform: translateY(-2px) scale(1.2);
-  box-shadow: 0 10px 22px -5px rgba(176, 137, 74, 0.6);
+.sx-pin.is-active .sx-pin__tail {
+  border-top-color: #b0894a;
 }
-/* Selected: thin static gold ring, no neon pulse */
+/* Selected: thin static gold ring around the card */
 .sx-pin__ring {
   position: absolute;
-  inset: -8px;
-  border-radius: 9999px;
+  top: -5px;
+  left: 50%;
+  width: 58px;
+  height: 70px;
+  border-radius: 16px;
   border: 1.5px solid #b0894a;
   opacity: 0;
-  transform: scale(0.7);
+  transform: translateX(-50%) scale(0.7);
   transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 .sx-pin.is-active .sx-pin__ring {
-  opacity: 0.6;
-  transform: scale(1);
+  opacity: 0.65;
+  transform: translateX(-50%) scale(1);
 }
 
 /* ---- Hover preview popup ---- */
@@ -145,7 +174,6 @@ body {
   height: 104px;
   background-size: cover;
   background-position: center;
-  filter: grayscale(1); /* match the black & white map */
 }
 .sx-pop__body {
   padding: 10px 12px 12px;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
-import { CATEGORY_META, MARKER_INK, type KenyaEvent } from "@/lib/types";
+import { CATEGORY_META, type KenyaEvent } from "@/lib/types";
 import { formatDate, formatPrice } from "@/lib/format";
 
 // Free, no-key vector basemap (OpenMapTiles schema) — gives us building
@@ -82,9 +82,12 @@ function stylizeBW(map: maplibregl.Map) {
   });
 }
 
-function dotSize(e: KenyaEvent): number {
-  const top = e.priceTo ?? e.priceFrom ?? 3000;
-  return Math.round(28 + Math.min(top / 25000, 1) * 8); // 28 – 36px badge
+function thumbUrl(e: KenyaEvent): string | undefined {
+  if (!e.image) return undefined;
+  // Smaller variant for the pin where the host supports it.
+  return e.image.includes("images.unsplash.com")
+    ? e.image.replace("w=1200", "w=240")
+    : e.image;
 }
 
 // White line-icons per category, drawn inside the red pin badge.
@@ -136,9 +139,14 @@ function clusterCenter(events: KenyaEvent[]): { lng: number; lat: number } | nul
   };
 }
 
-function pinHTML(category: string, size: number): string {
-  const icon = ICONS[category] ?? ICONS.Concert;
-  return `<span class="sx-pin__ring"></span><span class="sx-pin__badge" style="width:${size}px;height:${size}px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>`;
+// Snapchat-style preview pin: a small rounded poster thumbnail with a pointer.
+function pinHTML(e: KenyaEvent): string {
+  const thumb = thumbUrl(e);
+  const icon = ICONS[e.category] ?? ICONS.Concert;
+  const card = thumb
+    ? `<span class="sx-pin__card" style="background-image:url('${thumb}')"></span>`
+    : `<span class="sx-pin__card sx-pin__card--empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>`;
+  return `<span class="sx-pin__ring"></span>${card}<span class="sx-pin__tail"></span>`;
 }
 
 function popupHTML(e: KenyaEvent): string {
@@ -248,15 +256,14 @@ export default function MapView({
       for (const e of events) {
         const el = document.createElement("div");
         el.className = "sx-pin";
-        el.style.setProperty("--accent", MARKER_INK);
-        el.innerHTML = pinHTML(e.category, dotSize(e));
+        el.innerHTML = pinHTML(e);
         el.addEventListener("mouseenter", () => cbRef.current.onHover(e.id));
         el.addEventListener("mouseleave", () => cbRef.current.onHover(null));
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
           cbRef.current.onSelect(e.id);
         });
-        const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+        const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
           .setLngLat([e.lng, e.lat])
           .addTo(map);
         markersRef.current.set(e.id, marker);
