@@ -11,6 +11,10 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const dayKey = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+// Smaller image variant for the little calendar tiles where supported.
+const thumb = (url: string) =>
+  url.includes("images.unsplash.com") ? url.replace("w=1200", "w=200") : url;
+
 export default function CalendarDrawer({
   open,
   onClose,
@@ -129,7 +133,9 @@ export default function CalendarDrawer({
                 {cells.map((d, i) => {
                   if (!d) return <span key={i} />;
                   const k = dayKey(d);
-                  const has = byDay.has(k);
+                  const evs = byDay.get(k);
+                  const has = !!evs?.length;
+                  const poster = evs?.find((e) => e.image)?.image;
                   const isToday = k === todayKey;
                   const isSel = k === selDay;
                   return (
@@ -137,20 +143,45 @@ export default function CalendarDrawer({
                       key={i}
                       disabled={!has}
                       onClick={() => setSelDay(isSel ? null : k)}
-                      className={`mx-auto flex h-9 w-9 flex-col items-center justify-center rounded-full text-sm transition ${
-                        isSel
-                          ? "bg-ink text-paper"
-                          : has
-                          ? "text-ink hover:bg-canvas"
+                      style={
+                        poster
+                          ? {
+                              backgroundImage: `url(${thumb(poster)})`,
+                              backgroundSize: "cover",
+                              backgroundPosition: "center",
+                            }
+                          : undefined
+                      }
+                      className={`relative mx-auto grid h-12 w-12 place-items-center overflow-hidden rounded-xl text-sm transition ${
+                        has
+                          ? "text-paper hover:brightness-105"
                           : "text-clay/60"
-                      } ${isToday && !isSel ? "ring-1 ring-signal" : ""}`}
+                      } ${
+                        isSel
+                          ? "ring-2 ring-signal"
+                          : isToday
+                          ? "ring-1 ring-signal"
+                          : has
+                          ? "ring-1 ring-line"
+                          : ""
+                      }`}
                     >
-                      {d.getDate()}
-                      <span
-                        className={`mt-0.5 h-1 w-1 rounded-full ${
-                          has ? (isSel ? "bg-paper" : "bg-signal") : "bg-transparent"
-                        }`}
-                      />
+                      {has ? (
+                        <>
+                          {!poster && <span className="absolute inset-0 bg-ink" />}
+                          <span className="absolute inset-0 bg-gradient-to-t from-ink/75 via-ink/15 to-ink/10" />
+                          <span className="absolute left-1.5 top-1 text-[0.72rem] font-semibold leading-none text-paper drop-shadow">
+                            {d.getDate()}
+                          </span>
+                          {evs.length > 1 && (
+                            <span className="absolute bottom-1 right-1 grid h-3.5 min-w-[0.875rem] place-items-center rounded-full bg-signal px-1 text-[0.5rem] font-bold leading-none text-paper">
+                              {evs.length}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span>{d.getDate()}</span>
+                      )}
                     </button>
                   );
                 })}
