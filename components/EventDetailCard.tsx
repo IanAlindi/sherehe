@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { CATEGORY_META, type KenyaEvent } from "@/lib/types";
 import { formatDate, formatPrice, relativeFromNow } from "@/lib/format";
 import { googleCalUrl } from "@/lib/calendar";
@@ -15,6 +16,34 @@ export default function EventDetailCard({
 }) {
   const accent = CATEGORY_META[event.category].accent;
   const { full, time } = formatDate(event.date);
+  const [copied, setCopied] = useState(false);
+
+  const shareEvent = async () => {
+    const url =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/?event=${encodeURIComponent(event.id)}`
+        : "";
+    const data = {
+      title: event.title,
+      text: `${event.title} · ${event.venue}, ${event.city}`,
+      url,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(data);
+        return;
+      }
+    } catch {
+      /* user cancelled or share failed — fall through to copy */
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* ignore */
+    }
+  };
 
   return (
     <div className="pointer-events-auto w-full max-w-[440px] animate-fade-up overflow-hidden rounded-2xl border border-line bg-paper shadow-card lg:w-[340px]">
@@ -109,6 +138,31 @@ export default function EventDetailCard({
             className="grid place-items-center rounded-xl border border-line px-3 text-sm text-ink transition hover:border-signal hover:text-signal"
           >
             <span className="eyebrow">Google</span>
+          </a>
+        </div>
+
+        {/* Share + directions */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={shareEvent}
+            className="flex items-center justify-center gap-2 rounded-xl border border-line py-2.5 text-sm text-ink transition hover:bg-canvas"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+              <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+            </svg>
+            {copied ? "Link copied" : "Share"}
+          </button>
+          <a
+            href={`https://www.google.com/maps/dir/?api=1&destination=${event.lat},${event.lng}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 rounded-xl border border-line py-2.5 text-sm text-ink transition hover:bg-canvas"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 21s-7-6.3-7-11a7 7 0 0 1 14 0c0 4.7-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" />
+            </svg>
+            Take me there
           </a>
         </div>
       </div>

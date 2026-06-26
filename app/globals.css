@@ -177,6 +177,25 @@ body {
   transform: translateX(-50%) scale(1);
 }
 
+/* Save confetti */
+.sx-confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: sx-confetti 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes sx-confetti {
+  to {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.3);
+    opacity: 0;
+  }
+}
+
 /* ---- Hover preview popup ---- */
 .sx-popup .maplibregl-popup-content {
   padding: 0 !important;

@@ -29,6 +29,30 @@ const MapView = dynamic(() => import("./MapView"), {
 });
 
 type Filter = "All" | EventCategory;
+type When = "all" | "today" | "weekend" | "week";
+
+// Returns [startMs, endMs] for a time window, or null for "all".
+function timeWindow(when: When): [number, number] | null {
+  if (when === "all") return null;
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (when === "today") {
+    return [now.getTime(), start.getTime() + 24 * 3600e3];
+  }
+  if (when === "week") {
+    return [now.getTime(), start.getTime() + 8 * 24 * 3600e3];
+  }
+  // weekend: upcoming Fri 17:00 → Sun 23:59 (or current weekend if within it)
+  const day = start.getDay(); // 0 Sun .. 6 Sat
+  const toFri = (5 - day + 7) % 7;
+  const fri = new Date(start.getTime() + toFri * 24 * 3600e3);
+  fri.setHours(17, 0, 0, 0);
+  const sunEnd = new Date(fri.getTime());
+  sunEnd.setDate(fri.getDate() + 2);
+  sunEnd.setHours(23, 59, 59, 0);
+  const startMs = day === 6 || day === 0 ? now.getTime() : fri.getTime();
+  return [Math.min(startMs, fri.getTime()), sunEnd.getTime()];
+}
 
 export default function Experience({
   events,
@@ -42,6 +66,7 @@ export default function Experience({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("All");
+  const [when, setWhen] = useState<When>("all");
   const [query, setQuery] = useState("");
   const [sheetSnap, setSheetSnap] = useState(1); // mobile sheet: 0 peek · 1 half · 2 full
   const [calOpen, setCalOpen] = useState(false);
@@ -49,11 +74,13 @@ export default function Experience({
   const [tourIdx, setTourIdx] = useState<number | null>(null);
   const savedCount = useSavedList().length;
 
-  // Deep links: /?calendar opens the calendar, /?search opens the palette.
+  // Deep links: /?calendar, /?search, /?event=<id> (shared event link).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.has("calendar")) setCalOpen(true);
     if (params.has("search")) setCmdOpen(true);
+    const ev = params.get("event");
+    if (ev) setSelectedId(ev);
   }, []);
 
   // ⌘K / Ctrl+K opens the command palette.
@@ -77,14 +104,19 @@ export default function Experience({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const win = timeWindow(when);
     return events.filter((e) => {
       if (filter !== "All" && e.category !== filter) return false;
+      if (win) {
+        const t = new Date(e.date).getTime();
+        if (!(t >= win[0] && t <= win[1])) return false;
+      }
       if (!q) return true;
       return `${e.title} ${e.artist ?? ""} ${e.venue} ${e.city} ${e.category}`
         .toLowerCase()
         .includes(q);
     });
-  }, [events, filter, query]);
+  }, [events, filter, query, when]);
 
   const selected = events.find((e) => e.id === selectedId) ?? null;
 
@@ -132,6 +164,7 @@ export default function Experience({
   const search = (
     <SearchBox query={query} setQuery={setQuery} onCommand={() => setCmdOpen(true)} />
   );
+  const timeRow = <TimeFilter when={when} setWhen={setWhen} />;
 
   return (
     <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
@@ -250,6 +283,7 @@ export default function Experience({
               mapped, with verified tickets and live prices.
             </p>
             <div className="mt-4">{search}</div>
+            <div className="mt-2.5">{timeRow}</div>
           </div>
           <div className="fine-scroll min-h-0 flex-1 overflow-y-auto px-3">{list}</div>
           <div className="grid grid-cols-3 gap-2 border-t border-line px-6 py-4">
@@ -274,6 +308,7 @@ export default function Experience({
             </p>
           </div>
           <div className="mt-2">{search}</div>
+          <div className="mt-2">{timeRow}</div>
         </div>
         <div className="fine-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {list}
@@ -343,6 +378,36 @@ function SearchBox({
           </button>
         )
       )}
+    </div>
+  );
+}
+
+function TimeFilter({
+  when,
+  setWhen,
+}: {
+  when: When;
+  setWhen: (w: When) => void;
+}) {
+  const opts: { key: When; label: string }[] = [
+    { key: "all", label: "All" },
+    { key: "today", label: "Tonight" },
+    { key: "weekend", label: "Weekend" },
+    { key: "week", label: "This week" },
+  ];
+  return (
+    <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl border border-line bg-canvas p-1">
+      {opts.map((o) => (
+        <button
+          key={o.key}
+          onClick={() => setWhen(o.key)}
+          className={`eyebrow flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 transition ${
+            when === o.key ? "bg-ink text-paper" : "text-muted hover:text-ink"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }
