@@ -17,17 +17,32 @@ export async function getEvents(): Promise<KenyaEvent[]> {
     fetchTicketmasterEvents(),
   ]);
 
+  // Only "what's coming up" — drops events that already happened (and the
+  // long-running programmes that started months ago, common on Mookh) so the
+  // feed always reads as upcoming. Re-evaluated on every revalidation, so
+  // expired events fall off and new ones appear automatically each day.
+  const cutoff = Date.now() - 36 * 3600 * 1000;
+  const upcoming = (list: KenyaEvent[]) =>
+    list.filter((e) => {
+      if (!e?.title || !e?.date) return false;
+      const t = new Date(e.date).getTime();
+      return Number.isFinite(t) && t >= cutoff;
+    });
+
+  // Live sources carry the real event posters. Curated entries use stock imagery
+  // and fixed dates, so they're only a fallback to keep the map from looking
+  // empty if every live source fails.
+  const live = [
+    ...upcoming(mookh),
+    ...upcoming(ticketsasa),
+    ...upcoming(ticketmaster),
+  ];
+  const pool =
+    live.length >= 6 ? live : [...live, ...upcoming(CURATED_EVENTS)];
+
   const seen = new Set<string>();
   const merged: KenyaEvent[] = [];
-  // Only "what's coming up" — drops long-running programmes that started months
-  // ago (common on Mookh) so the list reads as upcoming, not stale.
-  const cutoff = Date.now() - 36 * 3600 * 1000;
-
-  // Live sources first so they win de-duplication over curated entries.
-  for (const e of [...mookh, ...ticketsasa, ...ticketmaster, ...CURATED_EVENTS]) {
-    if (!e?.title || !e?.date) continue;
-    const t = new Date(e.date).getTime();
-    if (!Number.isFinite(t) || t < cutoff) continue;
+  for (const e of pool) {
     const key = `${e.title.toLowerCase().trim()}|${e.date.slice(0, 10)}`;
     if (seen.has(key)) continue;
     seen.add(key);

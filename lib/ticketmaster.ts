@@ -30,7 +30,7 @@ export async function fetchTicketmasterEvents(): Promise<KenyaEvent[]> {
   url.searchParams.set("size", "100");
 
   try {
-    const res = await fetch(url, { next: { revalidate: 1800 } });
+    const res = await fetch(url, { next: { revalidate: 1800, tags: ["events"] } });
     if (!res.ok) return [];
     const data = await res.json();
     const events = data?._embedded?.events;

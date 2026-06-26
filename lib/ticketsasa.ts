@@ -116,7 +116,7 @@ export async function fetchTicketsasaEvents(): Promise<KenyaEvent[]> {
   try {
     const res = await fetch(LISTING_URL, {
       headers: { "User-Agent": "Mozilla/5.0", Accept: "text/html" },
-      next: { revalidate: 1800 },
+      next: { revalidate: 1800, tags: ["events"] },
     });
     if (!res.ok) return [];
     const html = await res.text();

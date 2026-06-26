@@ -44,7 +44,7 @@ export async function fetchMookhEvents(): Promise<KenyaEvent[]> {
     for (let page = 1; page <= 2; page++) {
       const res = await fetch(`${MOOKH_API}?page=${page}`, {
         headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" },
-        next: { revalidate: 1800 },
+        next: { revalidate: 1800, tags: ["events"] },
       });
       if (!res.ok) break;
       const data = await res.json();
