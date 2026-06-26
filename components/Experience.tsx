@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   CATEGORY_META,
@@ -12,6 +12,9 @@ import { formatDate, formatPrice, relativeFromNow } from "@/lib/format";
 import EventDetailCard from "./EventDetailCard";
 import NewsTicker from "./NewsTicker";
 import BottomSheet from "./BottomSheet";
+import CalendarDrawer from "./CalendarDrawer";
+import SaveButton from "./SaveButton";
+import { useSavedList } from "@/lib/saved";
 
 // Map is client-only (uses window / canvas)
 const MapView = dynamic(() => import("./MapView"), {
@@ -39,6 +42,15 @@ export default function Experience({
   const [filter, setFilter] = useState<Filter>("All");
   const [query, setQuery] = useState("");
   const [sheetSnap, setSheetSnap] = useState(1); // mobile sheet: 0 peek · 1 half · 2 full
+  const [calOpen, setCalOpen] = useState(false);
+  const savedCount = useSavedList().length;
+
+  // Deep link: /?calendar opens the saved-events calendar.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("calendar")) {
+      setCalOpen(true);
+    }
+  }, []);
 
   const categories = useMemo(() => {
     const present = new Set(events.map((e) => e.category));
@@ -92,22 +104,45 @@ export default function Experience({
           </span>
         </div>
         <nav className="hidden gap-8 lg:flex">
-          {["Map", "This week", "Cities", "Tickets"].map((l) => (
+          {["Map", "This week", "Cities"].map((l) => (
             <a key={l} href="#" className="eyebrow text-muted transition hover:text-ink">
               {l}
             </a>
           ))}
+          <button
+            onClick={() => setCalOpen(true)}
+            className="eyebrow text-muted transition hover:text-ink"
+          >
+            Calendar
+          </button>
         </nav>
-        <div className="flex items-center gap-2 eyebrow text-clay">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              live ? "bg-signal animate-pulse" : "bg-clay"
-            }`}
-          />
-          <span className="hidden sm:inline">
-            {live ? "Live + curated" : "Curated feed"}
-          </span>
-          <span className="sm:hidden">{live ? "Live" : "Curated"}</span>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            onClick={() => setCalOpen(true)}
+            aria-label="Open your calendar"
+            className="relative flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1.5 text-ink transition hover:bg-canvas"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4.5" width="18" height="16" rx="2" />
+              <path d="M3 9h18M8 2.5v4M16 2.5v4" />
+            </svg>
+            <span className="eyebrow hidden sm:inline">Calendar</span>
+            {savedCount > 0 && (
+              <span className="grid h-4 min-w-[1rem] place-items-center rounded-full bg-signal px-1 text-[0.55rem] font-semibold text-paper">
+                {savedCount}
+              </span>
+            )}
+          </button>
+          <div className="hidden items-center gap-2 eyebrow text-clay sm:flex">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                live ? "bg-signal animate-pulse" : "bg-clay"
+              }`}
+            />
+            <span className="hidden md:inline">
+              {live ? "Live + curated" : "Curated feed"}
+            </span>
+          </div>
         </div>
       </header>
 
@@ -194,6 +229,9 @@ export default function Experience({
       <div className="hidden lg:block">
         <NewsTicker news={news} />
       </div>
+
+      {/* Saved-events calendar */}
+      <CalendarDrawer open={calOpen} onClose={() => setCalOpen(false)} />
     </div>
   );
 }
@@ -308,11 +346,19 @@ function EventRow({
   const accent = CATEGORY_META[event.category].accent;
   return (
     <li>
-      <button
+      <div
+        role="button"
+        tabIndex={0}
         onClick={onClick}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick();
+          }
+        }}
         onMouseEnter={() => onHover(event.id)}
         onMouseLeave={() => onHover(null)}
-        className={`group flex w-full items-center gap-3 rounded-xl p-2 pr-3 text-left transition ${
+        className={`group flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 pr-3 text-left transition ${
           active ? "bg-canvas" : hovered ? "bg-canvas/70" : "active:bg-canvas/70 lg:hover:bg-canvas/60"
         }`}
       >
@@ -355,10 +401,8 @@ function EventRow({
           </p>
         </div>
 
-        <span className="shrink-0 text-clay opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100">
-          →
-        </span>
-      </button>
+        <SaveButton event={event} />
+      </div>
     </li>
   );
 }

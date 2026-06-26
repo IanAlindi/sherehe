@@ -2,6 +2,8 @@
 
 import { CATEGORY_META, type KenyaEvent } from "@/lib/types";
 import { formatDate, formatPrice, relativeFromNow } from "@/lib/format";
+import { googleCalUrl } from "@/lib/calendar";
+import SaveButton from "./SaveButton";
 
 export default function EventDetailCard({
   event,
@@ -94,6 +96,20 @@ export default function EventDetailCard({
             Ticket link coming soon
           </p>
         )}
+
+        {/* Calendar actions */}
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <SaveButton event={event} variant="full" />
+          <a
+            href={googleCalUrl(event)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Add to Google Calendar"
+            className="grid place-items-center rounded-xl border border-line px-3 text-sm text-ink transition hover:border-signal hover:text-signal"
+          >
+            <span className="eyebrow">Google</span>
+          </a>
+        </div>
       </div>
     </div>
   );
