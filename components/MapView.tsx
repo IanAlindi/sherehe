@@ -213,9 +213,6 @@ export default function MapView({
       el.classList.add("is-soon");
     }
 
-    const ring = document.createElement("span");
-    ring.className = "sx-pin__ring";
-
     const card = document.createElement("span");
     card.className = "sx-pin__card";
     // Category icon sits underneath as the fallback (shown if there's no poster
@@ -239,7 +236,7 @@ export default function MapView({
     const tail = document.createElement("span");
     tail.className = "sx-pin__tail";
 
-    el.append(ring, card, tail);
+    el.append(card, tail);
     el.addEventListener("mouseenter", () => cbRef.current.onHover(e.id));
     el.addEventListener("mouseleave", () => cbRef.current.onHover(null));
     el.addEventListener("click", (ev) => {

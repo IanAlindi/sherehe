@@ -118,20 +118,19 @@ body {
   object-fit: cover;
   background: #1a1a1a;
 }
-/* "Happening today" — gentle gold halo (box-shadow only, never transform). */
+/* "Happening today/tonight" — a soft breathing champagne-gold glow. Logic:
+   the pin's event starts within the next ~22h (set as .is-soon in MapView). */
 .sx-pin.is-soon .sx-pin__card {
-  border-color: #b0894a;
-  animation: sx-soon 2.4s ease-out infinite;
+  border-color: #d8bd7a;
+  animation: sx-soon 2.6s ease-in-out infinite;
 }
 @keyframes sx-soon {
-  0% {
-    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(176, 137, 74, 0.55);
-  }
-  70% {
-    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45), 0 0 0 12px rgba(176, 137, 74, 0);
-  }
+  0%,
   100% {
-    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(176, 137, 74, 0);
+    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(201, 162, 78, 0);
+  }
+  50% {
+    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45), 0 0 14px 2px rgba(201, 162, 78, 0.62);
   }
 }
 /* Pointer */
@@ -150,31 +149,18 @@ body {
   transform: translateY(-2px) scale(1.08);
   box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.5);
 }
+/* Selected — a crisp champagne-gold frame + soft halo, drawn with box-shadow on
+   the card itself so it stays perfectly centred and tracks the card's scale. */
 .sx-pin.is-active .sx-pin__card {
-  border-color: #b0894a; /* gold — selected */
-  transform: translateY(-2px) scale(1.12);
-  box-shadow: 0 12px 24px -6px rgba(176, 137, 74, 0.55);
+  border-color: #ffffff;
+  transform: translateY(-3px) scale(1.16);
+  animation: none;
+  z-index: 2;
+  box-shadow: 0 0 0 3px #c9a24e, 0 0 0 7px rgba(201, 162, 78, 0.28),
+    0 16px 30px -8px rgba(201, 162, 78, 0.55);
 }
 .sx-pin.is-active .sx-pin__tail {
-  border-top-color: #b0894a;
-}
-/* Selected: thin static gold ring around the card */
-.sx-pin__ring {
-  position: absolute;
-  top: -5px;
-  left: 50%;
-  width: 58px;
-  height: 70px;
-  border-radius: 16px;
-  border: 1.5px solid #b0894a;
-  opacity: 0;
-  transform: translateX(-50%) scale(0.7);
-  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-}
-.sx-pin.is-active .sx-pin__ring {
-  opacity: 0.65;
-  transform: translateX(-50%) scale(1);
+  border-top-color: #c9a24e;
 }
 
 /* Save confetti */
