@@ -3,6 +3,7 @@
 import { CATEGORY_META, type KenyaEvent } from "@/lib/types";
 import { formatDate, formatPrice, relativeFromNow } from "@/lib/format";
 import { googleCalUrl } from "@/lib/calendar";
+import { thumb } from "@/lib/img";
 import SaveButton from "./SaveButton";
 
 export default function EventDetailCard({
@@ -22,7 +23,7 @@ export default function EventDetailCard({
         className="relative h-40 w-full bg-[#1f1f1f]"
         style={
           event.image
-            ? { background: `center/cover no-repeat url(${event.image})` }
+            ? { background: `center/cover no-repeat url(${thumb(event.image, 760, 380)})` }
             : undefined
         }
       >

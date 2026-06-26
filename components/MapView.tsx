@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import { CATEGORY_META, type KenyaEvent } from "@/lib/types";
 import { formatDate, formatPrice } from "@/lib/format";
+import { thumb } from "@/lib/img";
 
 // Free, no-key vector basemap (OpenMapTiles schema) — gives us building
 // footprints with heights, plus place-name labels across the country. We
@@ -82,15 +83,8 @@ function stylizeBW(map: maplibregl.Map) {
   });
 }
 
-function thumbUrl(e: KenyaEvent): string | undefined {
-  if (!e.image) return undefined;
-  // Smaller variant for the pin where the host supports it.
-  return e.image.includes("images.unsplash.com")
-    ? e.image.replace("w=1200", "w=240")
-    : e.image;
-}
-
-// White line-icons per category, drawn inside the red pin badge.
+// White line-icons per category, drawn inside the poster pin (and as the
+// fallback when an event has no poster / the poster fails to load).
 const ICONS: Record<string, string> = {
   Concert:
     '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
@@ -139,16 +133,6 @@ function clusterCenter(events: KenyaEvent[]): { lng: number; lat: number } | nul
   };
 }
 
-// Snapchat-style preview pin: a small rounded poster thumbnail with a pointer.
-function pinHTML(e: KenyaEvent): string {
-  const thumb = thumbUrl(e);
-  const icon = ICONS[e.category] ?? ICONS.Concert;
-  const card = thumb
-    ? `<span class="sx-pin__card" style="background-image:url('${thumb}')"></span>`
-    : `<span class="sx-pin__card sx-pin__card--empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>`;
-  return `<span class="sx-pin__ring"></span>${card}<span class="sx-pin__tail"></span>`;
-}
-
 function popupHTML(e: KenyaEvent): string {
   const { day, month, time } = formatDate(e.date);
   const accent = CATEGORY_META[e.category].accent;
@@ -156,15 +140,13 @@ function popupHTML(e: KenyaEvent): string {
     "KES ",
     "KSh "
   );
-  const thumb = e.image
-    ? `<div class="sx-pop__img" style="background-image:url('${e.image.replace(
-        "w=1200",
-        "w=480"
-      )}')"></div>`
+  const img = thumb(e.image, 480, 300);
+  const thumbEl = img
+    ? `<div class="sx-pop__img" style="background-image:url('${img}')"></div>`
     : "";
   return `
     <div class="sx-pop">
-      ${thumb}
+      ${thumbEl}
       <div class="sx-pop__body">
         <span class="sx-pop__cat"><i style="background:${accent}"></i>${CATEGORY_META[e.category].label}</span>
         <p class="sx-pop__title">${e.title}</p>
@@ -210,7 +192,34 @@ export default function MapView({
   const buildPointEl = useCallback((e: KenyaEvent) => {
     const el = document.createElement("div");
     el.className = "sx-pin";
-    el.innerHTML = pinHTML(e);
+
+    const ring = document.createElement("span");
+    ring.className = "sx-pin__ring";
+
+    const card = document.createElement("span");
+    card.className = "sx-pin__card";
+    // Category icon sits underneath as the fallback (shown if there's no poster
+    // or the poster fails to load).
+    card.innerHTML = `<svg class="sx-pin__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${
+      ICONS[e.category] ?? ICONS.Concert
+    }</svg>`;
+
+    const src = thumb(e.image, 160, 190);
+    if (src) {
+      const img = document.createElement("img");
+      img.className = "sx-pin__img";
+      img.alt = "";
+      img.decoding = "async";
+      img.loading = "lazy";
+      img.src = src;
+      img.addEventListener("error", () => img.remove()); // reveal icon fallback
+      card.appendChild(img);
+    }
+
+    const tail = document.createElement("span");
+    tail.className = "sx-pin__tail";
+
+    el.append(ring, card, tail);
     el.addEventListener("mouseenter", () => cbRef.current.onHover(e.id));
     el.addEventListener("mouseleave", () => cbRef.current.onHover(null));
     el.addEventListener("click", (ev) => {

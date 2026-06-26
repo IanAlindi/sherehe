@@ -9,6 +9,7 @@ import {
   type NewsItem,
 } from "@/lib/types";
 import { formatDate, formatPrice, relativeFromNow } from "@/lib/format";
+import { thumb } from "@/lib/img";
 import EventDetailCard from "./EventDetailCard";
 import NewsTicker from "./NewsTicker";
 import BottomSheet from "./BottomSheet";
@@ -366,7 +367,7 @@ function EventRow({
           {event.image && (
             <span
               className="absolute inset-0 bg-cover bg-center grayscale transition duration-500 group-hover:scale-105 group-hover:grayscale-0"
-              style={{ backgroundImage: `url(${event.image.replace("w=1200", "w=200")})` }}
+              style={{ backgroundImage: `url(${thumb(event.image, 120, 120)})` }}
             />
           )}
           <span className="absolute left-1 top-1 rounded bg-paper/85 px-1 py-0.5 text-center font-serif text-[0.7rem] leading-none text-ink backdrop-blur">

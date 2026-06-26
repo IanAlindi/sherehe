@@ -5,15 +5,12 @@ import type { KenyaEvent } from "@/lib/types";
 import { useSavedList, removeSaved } from "@/lib/saved";
 import { downloadICS, googleCalUrl } from "@/lib/calendar";
 import { formatDate } from "@/lib/format";
+import { thumb } from "@/lib/img";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const pad = (n: number) => String(n).padStart(2, "0");
 const dayKey = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-// Smaller image variant for the little calendar tiles where supported.
-const thumb = (url: string) =>
-  url.includes("images.unsplash.com") ? url.replace("w=1200", "w=200") : url;
 
 export default function CalendarDrawer({
   open,
@@ -159,7 +156,7 @@ export default function CalendarDrawer({
                       style={
                         poster
                           ? {
-                              backgroundImage: `url(${thumb(poster)})`,
+                              backgroundImage: `url(${thumb(poster, 120, 120)})`,
                               backgroundSize: "cover",
                               backgroundPosition: "center",
                             }
