@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { KenyaEvent } from "@/lib/types";
 import { useSavedList, removeSaved } from "@/lib/saved";
 import { downloadICS, googleCalUrl } from "@/lib/calendar";
@@ -28,6 +28,19 @@ export default function CalendarDrawer({
     return new Date(n.getFullYear(), n.getMonth(), 1);
   });
   const [selDay, setSelDay] = useState<string | null>(null);
+
+  // On open, jump the grid to the month of the soonest (upcoming) saved event
+  // so the poster tiles are visible without hunting through months.
+  useEffect(() => {
+    if (!open || !saved.length) return;
+    const now = Date.now();
+    const target =
+      saved.find((e) => new Date(e.date).getTime() >= now - 12 * 3600 * 1000) ??
+      saved[0];
+    const d = new Date(target.date);
+    setCursor(new Date(d.getFullYear(), d.getMonth(), 1));
+    setSelDay(null);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byDay = useMemo(() => {
     const m = new Map<string, KenyaEvent[]>();

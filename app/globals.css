@@ -156,6 +156,57 @@ body {
   transform: translateX(-50%) scale(1);
 }
 
+/* ---- Cluster bubble (tap to expand) ---- */
+.sx-cluster {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: pointer;
+  animation: sx-enter 0.4s ease both;
+}
+.sx-cluster__stack {
+  position: absolute;
+  inset: 0;
+  transform: translate(4px, 5px) rotate(5deg);
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid #e6e6e6;
+  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.3);
+}
+.sx-cluster__face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2px solid #1a1a1a;
+  box-shadow: 0 9px 20px -7px rgba(0, 0, 0, 0.45);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sx-cluster:hover .sx-cluster__face {
+  transform: translateY(-2px) scale(1.05);
+}
+.sx-cluster__n {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #1a1a1a;
+}
+.sx-cluster__label {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.42rem;
+  color: #8a8a8a;
+  margin-top: 2px;
+}
+
 /* ---- Hover preview popup ---- */
 .sx-popup .maplibregl-popup-content {
   padding: 0 !important;
