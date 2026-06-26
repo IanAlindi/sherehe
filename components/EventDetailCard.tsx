@@ -5,7 +5,9 @@ import { CATEGORY_META, type KenyaEvent } from "@/lib/types";
 import { formatDate, formatPrice, relativeFromNow } from "@/lib/format";
 import { googleCalUrl } from "@/lib/calendar";
 import { thumb } from "@/lib/img";
+import { tableOffer } from "@/lib/tables";
 import SaveButton from "./SaveButton";
+import TableReserve from "./TableReserve";
 
 export default function EventDetailCard({
   event,
@@ -17,6 +19,7 @@ export default function EventDetailCard({
   const accent = CATEGORY_META[event.category].accent;
   const { full, time } = formatDate(event.date);
   const [copied, setCopied] = useState(false);
+  const offer = tableOffer(event); // null for non-nightlife events
 
   const shareEvent = async () => {
     const url =
@@ -126,6 +129,9 @@ export default function EventDetailCard({
             Ticket link coming soon
           </p>
         )}
+
+        {/* Table & bottle service — only on nightlife-relevant events */}
+        {offer && <TableReserve event={event} offer={offer} />}
 
         {/* Calendar actions */}
         <div className="grid grid-cols-[1fr_auto] gap-2">

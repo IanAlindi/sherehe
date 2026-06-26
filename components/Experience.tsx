@@ -10,6 +10,7 @@ import {
 } from "@/lib/types";
 import { formatDate, formatPrice, relativeFromNow } from "@/lib/format";
 import { thumb } from "@/lib/img";
+import { tableOffer } from "@/lib/tables";
 import EventDetailCard from "./EventDetailCard";
 import NewsTicker from "./NewsTicker";
 import BottomSheet from "./BottomSheet";
@@ -537,14 +538,22 @@ function EventRow({
           <p className="mt-0.5 truncate text-xs text-muted">
             {event.venue} · {event.city}
           </p>
-          <p className="mt-1 text-xs font-medium text-ink">
-            {formatPrice(event.priceFrom, event.priceTo, event.currency).replace(
-              "KES ",
-              "KSh "
-            )}
-            <span className="ml-2 font-normal text-clay">
-              {relativeFromNow(event.date)}
+          <p className="mt-1 flex items-center gap-2 text-xs font-medium text-ink">
+            <span>
+              {formatPrice(event.priceFrom, event.priceTo, event.currency).replace(
+                "KES ",
+                "KSh "
+              )}
             </span>
+            <span className="font-normal text-clay">{relativeFromNow(event.date)}</span>
+            {tableOffer(event) && (
+              <span className="eyebrow ml-auto inline-flex items-center gap-1 rounded-full border border-signal/40 bg-signal/10 px-1.5 py-0.5 text-[0.5rem] text-signal">
+                <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 11h16M6 11V7h12v4M7 11v8M17 11v8" />
+                </svg>
+                Tables
+              </span>
+            )}
           </p>
         </div>
 
