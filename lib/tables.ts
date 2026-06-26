@@ -79,6 +79,30 @@ export type TableOffer = {
   tiers: TableTier[];
 };
 
+export const STANDARD_TIERS: TableTier[] = [
+  {
+    id: "std",
+    name: "Standard table",
+    capacity: "Up to 6",
+    from: 10000,
+    perk: "Reserved seating + dedicated host",
+  },
+  {
+    id: "vip",
+    name: "VIP booth",
+    capacity: "Up to 10",
+    from: 25000,
+    perk: "Prime view + premium bottle on arrival",
+  },
+  {
+    id: "btl",
+    name: "Bottle package",
+    capacity: "Up to 8",
+    from: 18000,
+    perk: "1 premium bottle + mixers + mixer service",
+  },
+];
+
 /** Returns a table offer only for venues confirmed to sell tables/bottles. */
 export function tableOffer(e: KenyaEvent): TableOffer | null {
   if (!e) return null;
@@ -90,32 +114,7 @@ export function tableOffer(e: KenyaEvent): TableOffer | null {
     KNOWN_RX.test(venue) || STRONG_RX.test(hay) || e.category === "Nightlife";
   if (!eligible) return null;
 
-  return {
-    venue: e.venue,
-    tiers: [
-      {
-        id: "std",
-        name: "Standard table",
-        capacity: "Up to 6",
-        from: 10000,
-        perk: "Reserved seating + dedicated host",
-      },
-      {
-        id: "vip",
-        name: "VIP booth",
-        capacity: "Up to 10",
-        from: 25000,
-        perk: "Prime view + premium bottle on arrival",
-      },
-      {
-        id: "btl",
-        name: "Bottle package",
-        capacity: "Up to 8",
-        from: 18000,
-        perk: "1 premium bottle + mixers + mixer service",
-      },
-    ],
-  };
+  return { venue: e.venue, tiers: STANDARD_TIERS };
 }
 
 export function cheapestTable(offer: TableOffer): number {

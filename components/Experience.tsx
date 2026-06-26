@@ -17,7 +17,9 @@ import BottomSheet from "./BottomSheet";
 import CalendarDrawer from "./CalendarDrawer";
 import CommandPalette from "./CommandPalette";
 import SaveButton from "./SaveButton";
+import VenueCard from "./VenueCard";
 import { useSavedList } from "@/lib/saved";
+import { VENUES } from "@/lib/venues";
 
 // Map is client-only (uses window / canvas)
 const MapView = dynamic(() => import("./MapView"), {
@@ -65,6 +67,8 @@ export default function Experience({
   live: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
+  const [showVenues, setShowVenues] = useState(true);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("All");
   const [when, setWhen] = useState<When>("all");
@@ -127,7 +131,15 @@ export default function Experience({
     return { events: events.length, cities, venues };
   }, [events]);
 
-  const select = (id: string | null) => setSelectedId(id);
+  const select = (id: string | null) => {
+    setSelectedId(id);
+    if (id) setSelectedVenueId(null);
+  };
+  const selectVenue = (id: string) => {
+    setSelectedVenueId(id);
+    setSelectedId(null);
+  };
+  const selectedVenue = VENUES.find((v) => v.id === selectedVenueId) ?? null;
 
   // Spotlight: a cinematic auto fly-through of the soonest events.
   const tour = useMemo(() => filtered.slice(0, 12), [filtered]);
@@ -179,12 +191,11 @@ export default function Experience({
             KE
           </span>
         </div>
-        <nav className="hidden gap-8 lg:flex">
-          {["Map", "This week", "Cities"].map((l) => (
-            <a key={l} href="#" className="eyebrow text-muted transition hover:text-ink">
-              {l}
-            </a>
-          ))}
+        <nav className="hidden items-center gap-8 lg:flex">
+          <a href="#" className="eyebrow text-muted transition hover:text-ink">Map</a>
+          <a href="/nightlife" className="eyebrow text-muted transition hover:text-ink">
+            Nightlife
+          </a>
           <button
             onClick={() => setCalOpen(true)}
             className="eyebrow text-muted transition hover:text-ink"
@@ -248,10 +259,13 @@ export default function Experience({
         <section className="absolute inset-0 overflow-hidden lg:relative lg:inset-auto">
           <MapView
             events={filtered}
+            venues={VENUES}
+            showVenues={showVenues}
             selectedId={selectedId}
             hoveredId={hoveredId}
             onSelect={select}
             onHover={setHoveredId}
+            onVenueSelect={selectVenue}
           />
 
           {/* Category filter chips — scroll on mobile, wrap on desktop */}
@@ -269,6 +283,20 @@ export default function Experience({
                 {CATEGORY_META[c].label}
               </Chip>
             ))}
+            <button
+              onClick={() => setShowVenues((v) => !v)}
+              title="Show clubs with table booking"
+              className={`eyebrow inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 backdrop-blur transition ${
+                showVenues
+                  ? "border-transparent bg-signal text-ink"
+                  : "border-line bg-paper/85 text-muted hover:text-ink"
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 4h14l-7 8z" /><path d="M12 12v7" /><path d="M8 21h8" />
+              </svg>
+              Clubs
+            </button>
           </div>
         </section>
 
@@ -299,7 +327,7 @@ export default function Experience({
       <BottomSheet
         snapIndex={sheetSnap}
         onSnapIndexChange={setSheetSnap}
-        hidden={!!selected}
+        hidden={!!selected || !!selectedVenue}
       >
         <div className="shrink-0 px-4 pb-3">
           <div className="flex items-baseline justify-between">
@@ -320,6 +348,13 @@ export default function Experience({
       {selected && (
         <div className="pointer-events-none fixed inset-x-3 bottom-3 z-50 flex justify-center lg:absolute lg:inset-auto lg:bottom-4 lg:left-4 lg:block">
           <EventDetailCard event={selected} onClose={() => select(null)} />
+        </div>
+      )}
+
+      {/* Venue (club) table-booking card */}
+      {selectedVenue && (
+        <div className="pointer-events-none fixed inset-x-3 bottom-3 z-50 flex justify-center lg:absolute lg:inset-auto lg:bottom-4 lg:left-4 lg:block">
+          <VenueCard venue={selectedVenue} onClose={() => setSelectedVenueId(null)} />
         </div>
       )}
 

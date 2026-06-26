@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { KenyaEvent } from "@/lib/types";
 import type { TableOffer, TableTier } from "@/lib/tables";
 import { cheapestTable } from "@/lib/tables";
-import { formatDate } from "@/lib/format";
 
 // Sherehe concierge line that brokers the booking (placeholder for launch).
 const CONCIERGE = "254700000000";
@@ -13,11 +11,15 @@ const ksh = (n: number) => `KSh ${n.toLocaleString("en-KE")}`;
 type Status = "idle" | "sending" | "pending" | "done";
 
 export default function TableReserve({
-  event,
+  title,
+  whenLabel,
   offer,
+  tone = "light",
 }: {
-  event: KenyaEvent;
+  title: string;
+  whenLabel: string;
   offer: TableOffer;
+  tone?: "light" | "dark";
 }) {
   const [open, setOpen] = useState(false);
   const [tierId, setTierId] = useState<string>(offer.tiers[0].id);
@@ -41,23 +43,28 @@ export default function TableReserve({
   };
 
   const waLink = () => {
-    const { full } = formatDate(event.date);
-    const msg = `Hi Sherehe 👋 I'd like to reserve a ${tier.name} (${tier.capacity}) for ${party} at ${offer.venue} — ${event.title}, ${full}.`;
+    const msg = `Hi Sherehe 👋 I'd like to reserve a ${tier.name} (${tier.capacity}) for ${party} at ${offer.venue} — ${title}, ${whenLabel}.`;
     return `https://wa.me/${CONCIERGE}?text=${encodeURIComponent(msg)}`;
   };
 
   return (
     <>
-      {/* CTA in the detail card */}
+      {/* CTA */}
       <button
         onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-between rounded-xl border border-signal/40 bg-signal/10 px-4 py-3 text-left transition hover:bg-signal/15"
+        className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition ${
+          tone === "dark"
+            ? "border-signal/50 bg-signal/15 hover:bg-signal/25"
+            : "border-signal/40 bg-signal/10 hover:bg-signal/15"
+        }`}
       >
         <span className="flex items-center gap-2">
           <svg viewBox="0 0 24 24" className="h-4 w-4 text-signal" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 11h16M6 11V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4M7 11v8M17 11v8M5 19h14" />
           </svg>
-          <span className="text-sm font-medium text-ink">Reserve a table · bottle service</span>
+          <span className={`text-sm font-medium ${tone === "dark" ? "text-paper" : "text-ink"}`}>
+            Reserve a table · bottle service
+          </span>
         </span>
         <span className="eyebrow text-signal">from {ksh(cheapestTable(offer))}</span>
       </button>
@@ -70,7 +77,7 @@ export default function TableReserve({
             <div className="flex items-start justify-between border-b border-line px-5 pb-4 pt-5">
               <div>
                 <p className="eyebrow text-signal">Tables · {offer.venue}</p>
-                <h3 className="mt-1 font-serif text-xl leading-tight">{event.title}</h3>
+                <h3 className="mt-1 font-serif text-xl leading-tight">{title}</h3>
                 <p className="mt-1 text-xs text-clay">
                   Indicative pricing — confirmed & held by the venue on request.
                 </p>

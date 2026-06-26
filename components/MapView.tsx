@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import { CATEGORY_META, type KenyaEvent } from "@/lib/types";
+import type { Venue } from "@/lib/venues";
 import { formatDate, formatPrice } from "@/lib/format";
 import { thumb } from "@/lib/img";
 
@@ -173,21 +174,30 @@ function popupHTML(e: KenyaEvent): string {
 
 export default function MapView({
   events,
+  venues = [],
+  showVenues = true,
   selectedId,
   hoveredId,
   onSelect,
   onHover,
+  onVenueSelect,
 }: {
   events: KenyaEvent[];
+  venues?: Venue[];
+  showVenues?: boolean;
   selectedId: string | null;
   hoveredId: string | null;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
+  onVenueSelect?: (id: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const onScreenRef = useRef<Map<string, maplibregl.Marker>>(new Map());
+  const venueMarkersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
   const eventByIdRef = useRef<Map<string, KenyaEvent>>(new Map());
+  const vcbRef = useRef(onVenueSelect);
+  vcbRef.current = onVenueSelect;
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const didFitRef = useRef(false);
   const hoveredRef = useRef<string | null>(null);
@@ -355,6 +365,33 @@ export default function MapView({
     if (map.isStyleLoaded()) add();
     else map.once("load", add);
   }, [events, buildPointEl, applyStates]);
+
+  // Venue (club) markers — always-on "book a table" pins, distinct from events.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const add = () => {
+      venueMarkersRef.current.forEach((m) => m.remove());
+      venueMarkersRef.current.clear();
+      if (!showVenues) return;
+      for (const v of venues) {
+        const el = document.createElement("div");
+        el.className = "sx-venue";
+        el.title = `${v.name} · tables`;
+        el.innerHTML = `<span class="sx-venue__badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14l-7 8z"/><path d="M12 12v7"/><path d="M8 21h8"/></svg></span>`;
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          vcbRef.current?.(v.id);
+        });
+        const m = new maplibregl.Marker({ element: el, anchor: "center" })
+          .setLngLat([v.lng, v.lat])
+          .addTo(map);
+        venueMarkersRef.current.set(v.id, m);
+      }
+    };
+    if (map.isStyleLoaded()) add();
+    else map.once("load", add);
+  }, [venues, showVenues]);
 
   // Hover preview popup (driven by hoveredId, so list hover works too)
   useEffect(() => {

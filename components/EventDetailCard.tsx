@@ -131,7 +131,9 @@ export default function EventDetailCard({
         )}
 
         {/* Table & bottle service — only on nightlife-relevant events */}
-        {offer && <TableReserve event={event} offer={offer} />}
+        {offer && (
+          <TableReserve title={event.title} whenLabel={full} offer={offer} />
+        )}
 
         {/* Calendar actions */}
         <div className="grid grid-cols-[1fr_auto] gap-2">
