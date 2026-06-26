@@ -118,6 +118,22 @@ body {
   object-fit: cover;
   background: #1a1a1a;
 }
+/* "Happening today" — gentle gold halo (box-shadow only, never transform). */
+.sx-pin.is-soon .sx-pin__card {
+  border-color: #b0894a;
+  animation: sx-soon 2.4s ease-out infinite;
+}
+@keyframes sx-soon {
+  0% {
+    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(176, 137, 74, 0.55);
+  }
+  70% {
+    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45), 0 0 0 12px rgba(176, 137, 74, 0);
+  }
+  100% {
+    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(176, 137, 74, 0);
+  }
+}
 /* Pointer */
 .sx-pin__tail {
   width: 0;

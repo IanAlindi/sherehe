@@ -81,6 +81,21 @@ function stylizeBW(map: maplibregl.Map) {
     intensity: 0.45,
     position: [1.5, 210, 28],
   });
+
+  // Soft atmospheric horizon so the tilted 3D city fades into a hazy white sky.
+  try {
+    map.setSky({
+      "sky-color": "#ffffff",
+      "horizon-color": "#d7d7d7",
+      "fog-color": "#ffffff",
+      "fog-ground-blend": 0.55,
+      "horizon-fog-blend": 0.5,
+      "sky-horizon-blend": 0.7,
+      "atmosphere-blend": 0.6,
+    });
+  } catch {
+    /* sky unsupported — ignore */
+  }
 }
 
 // White line-icons per category, drawn inside the poster pin (and as the
@@ -192,6 +207,11 @@ export default function MapView({
   const buildPointEl = useCallback((e: KenyaEvent) => {
     const el = document.createElement("div");
     el.className = "sx-pin";
+    // Gold pulse for events happening imminently (within ~22h).
+    const t = Date.parse(e.date);
+    if (Number.isFinite(t) && t >= Date.now() - 2 * 3600e3 && t <= Date.now() + 22 * 3600e3) {
+      el.classList.add("is-soon");
+    }
 
     const ring = document.createElement("span");
     ring.className = "sx-pin__ring";

@@ -14,6 +14,7 @@ import EventDetailCard from "./EventDetailCard";
 import NewsTicker from "./NewsTicker";
 import BottomSheet from "./BottomSheet";
 import CalendarDrawer from "./CalendarDrawer";
+import CommandPalette from "./CommandPalette";
 import SaveButton from "./SaveButton";
 import { useSavedList } from "@/lib/saved";
 
@@ -44,13 +45,27 @@ export default function Experience({
   const [query, setQuery] = useState("");
   const [sheetSnap, setSheetSnap] = useState(1); // mobile sheet: 0 peek · 1 half · 2 full
   const [calOpen, setCalOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [tourIdx, setTourIdx] = useState<number | null>(null);
   const savedCount = useSavedList().length;
 
-  // Deep link: /?calendar opens the saved-events calendar.
+  // Deep links: /?calendar opens the calendar, /?search opens the palette.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("calendar")) {
-      setCalOpen(true);
-    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("calendar")) setCalOpen(true);
+    if (params.has("search")) setCmdOpen(true);
+  }, []);
+
+  // ⌘K / Ctrl+K opens the command palette.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const categories = useMemo(() => {
@@ -81,6 +96,30 @@ export default function Experience({
 
   const select = (id: string | null) => setSelectedId(id);
 
+  // Spotlight: a cinematic auto fly-through of the soonest events.
+  const tour = useMemo(() => filtered.slice(0, 12), [filtered]);
+  const startTour = () => {
+    if (!tour.length) return;
+    setTourIdx(0);
+  };
+  const stopTour = () => setTourIdx(null);
+  useEffect(() => {
+    if (tourIdx === null) return;
+    const e = tour[tourIdx];
+    if (!e) {
+      setTourIdx(null);
+      return;
+    }
+    setSelectedId(e.id);
+    const t = setTimeout(() => {
+      setTourIdx((i) => {
+        if (i === null) return null;
+        return i + 1 < tour.length ? i + 1 : null;
+      });
+    }, 4600);
+    return () => clearTimeout(t);
+  }, [tourIdx, tour]);
+
   const list = (
     <EventList
       events={filtered}
@@ -90,7 +129,9 @@ export default function Experience({
       onHover={setHoveredId}
     />
   );
-  const search = <SearchBox query={query} setQuery={setQuery} />;
+  const search = (
+    <SearchBox query={query} setQuery={setQuery} onCommand={() => setCmdOpen(true)} />
+  );
 
   return (
     <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
@@ -118,6 +159,26 @@ export default function Experience({
           </button>
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            onClick={tourIdx === null ? startTour : stopTour}
+            aria-label="Spotlight tour"
+            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 transition ${
+              tourIdx === null
+                ? "border-line text-ink hover:bg-canvas"
+                : "border-transparent bg-signal text-paper"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+              {tourIdx === null ? (
+                <path d="M8 5v14l11-7z" />
+              ) : (
+                <rect x="6" y="6" width="12" height="12" rx="1.5" />
+              )}
+            </svg>
+            <span className="eyebrow hidden sm:inline">
+              {tourIdx === null ? "Spotlight" : `Stop ${tourIdx + 1}/${tour.length}`}
+            </span>
+          </button>
           <button
             onClick={() => setCalOpen(true)}
             aria-label="Open your calendar"
@@ -233,6 +294,14 @@ export default function Experience({
 
       {/* Saved-events calendar */}
       <CalendarDrawer open={calOpen} onClose={() => setCalOpen(false)} />
+
+      {/* ⌘K command palette */}
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        events={events}
+        onSelect={select}
+      />
     </div>
   );
 }
@@ -240,9 +309,11 @@ export default function Experience({
 function SearchBox({
   query,
   setQuery,
+  onCommand,
 }: {
   query: string;
   setQuery: (v: string) => void;
+  onCommand?: () => void;
 }) {
   return (
     <div className="flex items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2.5">
@@ -253,7 +324,7 @@ function SearchBox({
         placeholder="Search artists, venues, cities…"
         className="w-full bg-transparent text-sm text-ink placeholder:text-clay focus:outline-none"
       />
-      {query && (
+      {query ? (
         <button
           onClick={() => setQuery("")}
           className="text-clay hover:text-ink"
@@ -261,6 +332,16 @@ function SearchBox({
         >
           ✕
         </button>
+      ) : (
+        onCommand && (
+          <button
+            onClick={onCommand}
+            aria-label="Open quick search"
+            className="hidden rounded border border-line px-1.5 py-0.5 text-[0.6rem] text-clay transition hover:text-ink sm:block"
+          >
+            ⌘K
+          </button>
+        )
       )}
     </div>
   );
@@ -408,11 +489,28 @@ function EventRow({
   );
 }
 
+function useCountUp(target: number, ms = 950) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min((t - start) / ms, 1);
+      setN(Math.round(target * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return n;
+}
+
 function Stat({ value, label }: { value: number; label: string }) {
+  const shown = useCountUp(value);
   return (
     <div>
-      <p className="font-serif text-3xl leading-none tracking-tight">
-        {value.toString().padStart(2, "0")}
+      <p className="font-serif text-3xl leading-none tracking-tight tabular-nums">
+        {shown.toString().padStart(2, "0")}
       </p>
       <p className="eyebrow mt-1 text-clay">{label}</p>
     </div>
