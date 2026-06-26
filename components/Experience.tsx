@@ -204,6 +204,16 @@ export default function Experience({
           </button>
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
+          <a
+            href="/nightlife"
+            aria-label="Nightlife — reserve a table"
+            className="flex items-center gap-1.5 rounded-full border border-signal/50 bg-signal/10 px-2.5 py-1.5 text-signal transition hover:bg-signal/20"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 4h14l-7 8z" /><path d="M12 12v7" /><path d="M8 21h8" />
+            </svg>
+            <span className="eyebrow hidden sm:inline">Nightlife</span>
+          </a>
           <button
             onClick={tourIdx === null ? startTour : stopTour}
             aria-label="Spotlight tour"
