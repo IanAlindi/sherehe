@@ -1,16 +1,70 @@
 import type { KenyaEvent } from "./types";
 
 // --- Table & bottle-service brokerage -------------------------------------
-// Only nightlife-style events at venues that actually sell tables should show
-// a "Reserve a table" offer — never a daytime run, autoshow, conference or
-// gallery opening.
+// The offer must only appear where bottle service / VIP tables are genuinely
+// sold. Rather than fuzzy-matching "club"/"lounge" (which wrongly catches e.g.
+// "Nairobi Club", a members' country club), we match a curated allowlist of
+// real Nairobi venues confirmed to offer VIP tables & bottle service, plus a
+// few unambiguous generic signals for new venues.
+//
+// Sources (Nairobi VIP/bottle-service venues, 2026):
+// vybeful.com VIP Clubs Nairobi; wanderlog "best clubs in Nairobi";
+// discoverwalks, bestkenya, getyourguide nightlife guides.
 
-// Known Nairobi table/bottle venues (launch partners) + generic nightlife cues.
-const VENUE_RX =
-  /\b(kiza|b-?club|skylux|quiver|the vault|alchemist|koda|geco|sabina|brew bistro|17 again|kitatu|tao|nyumba|space ?lounge|club|lounge|rooftop|roof ?top|ultra ?lounge|night ?club|terrace|sky ?bar|speakeasy|gardens?|cabana|members)\b/i;
+// Distinctive name tokens for venues that sell tables/bottles in Nairobi.
+const KNOWN_VENUES = [
+  "kiza",
+  "b-?club",
+  "gemini",
+  "\\bmilan\\b",
+  "\\bonyx\\b",
+  "golden ice",
+  "sixtyfour",
+  "skylux",
+  "k1\\b",
+  "klub ?house",
+  "brew bistro",
+  "mercury",
+  "40 ?forty",
+  "forty ?forty",
+  "black diamond",
+  "\\bhavana\\b",
+  "al ?capone",
+  "kulture",
+  "alchemist",
+  "exchange bar",
+  "whisk(?:e)?y river",
+  "\\btunnel\\b",
+  "\\b1824\\b",
+  "quiver",
+  "cubana",
+  "tribeka",
+  "space lounge",
+  "movida",
+  "galileo",
+  "sankara",
+  "bao box",
+  "edge lounge",
+  "swols",
+  "\\bgeco\\b",
+  "ballpoint",
+  "\\bkoda\\b",
+  "\\balloy\\b",
+  "\\bvault\\b",
+  "\\bprive\\b",
+  "explorer tavern",
+  "florida",
+];
+const KNOWN_RX = new RegExp(KNOWN_VENUES.join("|"), "i");
 
-// Words that signal it is NOT a bottle-service night even if at a venue.
-const EXCLUDE_RX = /\b(run|marathon|conference|summit|expo|autoshow|auto show|exhibition|gallery|workshop|seminar|wellness|kids?|family|church|service|webinar|hackathon|career|job fair)\b/i;
+// Unambiguous signals that a place does bottle service, for venues not yet on
+// the curated list.
+const STRONG_RX =
+  /\b(bottle service|vip table|vip booth|ultra ?lounge|night ?club|members club|sky ?lounge|rooftop bar)\b/i;
+
+// Event-type words that mean it's NOT a bottle-service night, even at a venue.
+const EXCLUDE_RX =
+  /\b(run|marathon|conference|summit|expo|autoshow|auto show|exhibition|gallery|vernissage|workshop|seminar|wellness|kids?|family|church|service|webinar|hackathon|career|job fair|quilt|class)\b/i;
 
 export type TableTier = {
   id: string;
@@ -25,26 +79,15 @@ export type TableOffer = {
   tiers: TableTier[];
 };
 
-/** Returns a table offer for nightlife-relevant events, or null otherwise. */
+/** Returns a table offer only for venues confirmed to sell tables/bottles. */
 export function tableOffer(e: KenyaEvent): TableOffer | null {
   if (!e) return null;
-  if (e.category === "Sports" || e.category === "Arts") return null;
-
+  const venue = (e.venue || "").toLowerCase();
   const hay = `${e.venue} ${e.title}`.toLowerCase();
   if (EXCLUDE_RX.test(hay)) return null;
 
-  const venueLike = VENUE_RX.test(hay);
-  const nightHour = (() => {
-    const d = new Date(e.date);
-    const h = isNaN(d.getTime()) ? -1 : d.getHours();
-    return h === -1 || h >= 18 || h < 4; // evening / late
-  })();
-
-  // Eligible when it's nightlife, or an evening show at a venue that has tables.
   const eligible =
-    e.category === "Nightlife" ||
-    (venueLike && nightHour && (e.category === "Concert" || e.category === "Comedy" || e.category === "Festival"));
-
+    KNOWN_RX.test(venue) || STRONG_RX.test(hay) || e.category === "Nightlife";
   if (!eligible) return null;
 
   return {
