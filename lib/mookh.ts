@@ -41,7 +41,9 @@ export async function fetchMookhEvents(): Promise<KenyaEvent[]> {
     const out: KenyaEvent[] = [];
 
     // First two pages is plenty for a live map; each holds ~20.
-    for (let page = 1; page <= 2; page++) {
+    // Page through the whole public listing (≈117 events, 20/page) so the map
+    // shows as many real, upcoming events as possible.
+    for (let page = 1; page <= 10; page++) {
       const res = await fetch(`${MOOKH_API}?page=${page}`, {
         headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" },
         next: { revalidate: 1800, tags: ["events"] },
@@ -90,6 +92,7 @@ export async function fetchMookhEvents(): Promise<KenyaEvent[]> {
           source: "mookh",
         });
       }
+      if (!data?.next) break; // no more pages
     }
     return out;
   } catch {

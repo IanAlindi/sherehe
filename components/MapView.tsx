@@ -149,26 +149,6 @@ function pinHTML(e: KenyaEvent): string {
   return `<span class="sx-pin__ring"></span>${card}<span class="sx-pin__tail"></span>`;
 }
 
-// Clustering source id + helpers.
-const SRC = "events";
-
-function toFeatureCollection(
-  events: KenyaEvent[]
-): GeoJSON.FeatureCollection<GeoJSON.Point, { id: string }> {
-  return {
-    type: "FeatureCollection",
-    features: events.map((e) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [e.lng, e.lat] },
-      properties: { id: e.id },
-    })),
-  };
-}
-
-function clusterHTML(count: number): string {
-  return `<span class="sx-cluster__stack"></span><span class="sx-cluster__face"><span class="sx-cluster__n">${count}</span><span class="sx-cluster__label">events</span></span>`;
-}
-
 function popupHTML(e: KenyaEvent): string {
   const { day, month, time } = formatDate(e.date);
   const accent = CATEGORY_META[e.category].accent;
@@ -240,83 +220,6 @@ export default function MapView({
     return el;
   }, []);
 
-  const buildClusterEl = useCallback(
-    (count: number, clusterId: number, coords: [number, number]) => {
-      const el = document.createElement("div");
-      el.className = "sx-cluster";
-      el.innerHTML = clusterHTML(count);
-      el.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        const map = mapRef.current;
-        if (!map) return;
-        const src = map.getSource(SRC) as maplibregl.GeoJSONSource | undefined;
-        const fallback = () =>
-          map.easeTo({ center: coords, zoom: map.getZoom() + 2, duration: 700 });
-        if (!src) return fallback();
-        src
-          .getClusterExpansionZoom(clusterId)
-          .then((zoom) =>
-            map.easeTo({
-              center: coords,
-              zoom: Math.min((zoom ?? map.getZoom()) + 0.3, 17),
-              pitch: 55,
-              duration: 750,
-            })
-          )
-          .catch(fallback);
-      });
-      return el;
-    },
-    []
-  );
-
-  // Rebuild the on-screen markers from the clustered source (called on move/zoom).
-  const updateMarkers = useCallback(() => {
-    const map = mapRef.current;
-    if (!map || !map.getSource(SRC) || !map.isSourceLoaded(SRC)) return;
-    const next = new Map<string, maplibregl.Marker>();
-    const features = map.querySourceFeatures(SRC);
-    for (const f of features) {
-      const p = (f.properties ?? {}) as {
-        cluster?: boolean;
-        cluster_id?: number;
-        point_count?: number;
-        id?: string;
-      };
-      const coords = (f.geometry as GeoJSON.Point).coordinates as [number, number];
-      if (p.cluster) {
-        const key = `cluster_${p.cluster_id}`;
-        if (next.has(key)) continue;
-        let m = onScreenRef.current.get(key);
-        if (!m) {
-          const el = buildClusterEl(p.point_count ?? 0, p.cluster_id!, coords);
-          m = new maplibregl.Marker({ element: el }).setLngLat(coords);
-        }
-        next.set(key, m);
-      } else if (p.id) {
-        if (next.has(p.id)) continue;
-        let m = onScreenRef.current.get(p.id);
-        if (!m) {
-          const e = eventByIdRef.current.get(p.id);
-          if (!e) continue;
-          m = new maplibregl.Marker({
-            element: buildPointEl(e),
-            anchor: "bottom",
-          }).setLngLat([e.lng, e.lat]);
-        }
-        next.set(p.id, m);
-      }
-    }
-    next.forEach((m, key) => {
-      if (!onScreenRef.current.has(key)) m.addTo(map);
-    });
-    onScreenRef.current.forEach((m, key) => {
-      if (!next.has(key)) m.remove();
-    });
-    onScreenRef.current = next;
-    applyStates();
-  }, [applyStates, buildClusterEl, buildPointEl]);
-
   // Init map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -328,8 +231,8 @@ export default function MapView({
       container: containerRef.current,
       style: STYLE_URL,
       center: c0 ? [c0.lng, c0.lat] : [37.9, 0.5],
-      zoom: c0 ? (startMobile ? 12.3 : 12.9) : 5.3,
-      pitch: c0 ? 50 : 40,
+      zoom: c0 ? (startMobile ? 13.4 : 13.9) : 5.3,
+      pitch: c0 ? 52 : 40,
       bearing: -16,
       hash: true, // deep-linkable #zoom/lat/lng/bearing/pitch
       attributionControl: { compact: true },
@@ -372,45 +275,27 @@ export default function MapView({
     const map = mapRef.current;
     if (!map) return;
     eventByIdRef.current = new Map(events.map((e) => [e.id, e]));
-    const data = toFeatureCollection(events);
 
-    const onData = (e: maplibregl.MapSourceDataEvent) => {
-      if (e.sourceId === SRC && map.isSourceLoaded(SRC)) updateMarkers();
-    };
-
-    const setup = () => {
-      const existing = map.getSource(SRC) as maplibregl.GeoJSONSource | undefined;
-      if (existing) {
-        existing.setData(data);
-        updateMarkers();
-        return;
+    const add = () => {
+      // Drop pins for events no longer present; add pins for new ones.
+      const keep = new Set(events.map((e) => e.id));
+      onScreenRef.current.forEach((m, id) => {
+        if (!keep.has(id)) {
+          m.remove();
+          onScreenRef.current.delete(id);
+        }
+      });
+      for (const e of events) {
+        if (onScreenRef.current.has(e.id)) continue;
+        const m = new maplibregl.Marker({
+          element: buildPointEl(e),
+          anchor: "bottom",
+        })
+          .setLngLat([e.lng, e.lat])
+          .addTo(map);
+        onScreenRef.current.set(e.id, m);
       }
-      map.addSource(SRC, {
-        type: "geojson",
-        data,
-        cluster: true,
-        clusterMaxZoom: 14,
-        clusterRadius: 60,
-      });
-      // Invisible layers so the source actually loads tiles — querySourceFeatures
-      // returns nothing for a source no layer references.
-      map.addLayer({
-        id: "ev-clusters",
-        type: "circle",
-        source: SRC,
-        filter: ["has", "point_count"],
-        paint: { "circle-radius": 1, "circle-opacity": 0 },
-      });
-      map.addLayer({
-        id: "ev-points",
-        type: "circle",
-        source: SRC,
-        filter: ["!", ["has", "point_count"]],
-        paint: { "circle-radius": 1, "circle-opacity": 0 },
-      });
-      map.on("moveend", updateMarkers);
-      map.on("data", onData);
-      updateMarkers();
+      applyStates();
 
       // First load: if the user grants location and has events nearby, glide there.
       if (!didFitRef.current && events.length && !window.location.hash.slice(1)) {
@@ -428,7 +313,7 @@ export default function MapView({
               const mobile = window.innerWidth < 1024;
               map.easeTo({
                 center: [nx, ny],
-                zoom: mobile ? 12.8 : 13.4,
+                zoom: mobile ? 13.4 : 14,
                 pitch: 55,
                 bearing: -16,
                 duration: 1500,
@@ -441,9 +326,9 @@ export default function MapView({
       }
     };
 
-    if (map.isStyleLoaded()) setup();
-    else map.once("load", setup);
-  }, [events, updateMarkers]);
+    if (map.isStyleLoaded()) add();
+    else map.once("load", add);
+  }, [events, buildPointEl, applyStates]);
 
   // Hover preview popup (driven by hoveredId, so list hover works too)
   useEffect(() => {
