@@ -52,6 +52,20 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
       <body className="font-sans antialiased">
+        {/* Inline (not in globals.css): the CSS minifier strips the new
+            @view-transition at-rule. Progressive enhancement — unsupported
+            browsers just navigate normally. */}
+        <style
+          dangerouslySetInnerHTML={{
+            __html:
+              "@view-transition{navigation:auto}" +
+              "::view-transition-old(root){animation-duration:.22s}" +
+              "::view-transition-new(root){animation-duration:.32s}" +
+              "@media (prefers-reduced-motion:reduce){" +
+              "@view-transition{navigation:none}" +
+              "*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}",
+          }}
+        />
         {children}
         <PwaRegister />
         <Analytics />

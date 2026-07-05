@@ -278,28 +278,5 @@ body {
   font-size: 10px !important;
 }
 
-/* ---- Cross-document view transitions (CSS-only progressive enhancement:
-   Chrome 126+/Safari 18+ animate page navigations; others navigate normally) */
-@view-transition {
-  navigation: auto;
-}
-::view-transition-old(root) {
-  animation-duration: 0.22s;
-}
-::view-transition-new(root) {
-  animation-duration: 0.32s;
-}
-
-/* ---- Accessibility: respect reduced-motion preferences ---- */
-@media (prefers-reduced-motion: reduce) {
-  @view-transition {
-    navigation: none;
-  }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
+/* View transitions + reduced-motion live in an inline <style> in app/layout.tsx —
+   the CSS minifier strips the @view-transition at-rule from this bundle. */
