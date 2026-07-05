@@ -8,6 +8,7 @@ import { thumb } from "@/lib/img";
 import { tableOffer } from "@/lib/tables";
 import SaveButton from "./SaveButton";
 import TableReserve from "./TableReserve";
+import WeatherChip from "./WeatherChip";
 
 export default function EventDetailCard({
   event,
@@ -86,9 +87,12 @@ export default function EventDetailCard({
         <dl className="space-y-1.5 border-t border-line pt-3 text-sm">
           <div className="flex gap-2">
             <dt className="w-16 shrink-0 text-clay">When</dt>
-            <dd className="text-ink">
-              {full}
-              {time ? ` · ${time}` : ""}
+            <dd className="flex flex-wrap items-center gap-x-3 text-ink">
+              <span>
+                {full}
+                {time ? ` · ${time}` : ""}
+              </span>
+              <WeatherChip lat={event.lat} lng={event.lng} date={event.date} />
             </dd>
           </div>
           <div className="flex gap-2">

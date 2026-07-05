@@ -33,6 +33,20 @@ const MapView = dynamic(() => import("./MapView"), {
 
 type Filter = "All" | EventCategory;
 type When = "all" | "today" | "weekend" | "week";
+type LatLng = { lat: number; lng: number };
+
+/** Great-circle distance in km (haversine). */
+function distKm(a: LatLng, b: LatLng): number {
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.lat * Math.PI) / 180) *
+      Math.cos((b.lat * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
 
 // Returns [startMs, endMs] for a time window, or null for "all".
 function timeWindow(when: When): [number, number] | null {
@@ -73,6 +87,25 @@ export default function Experience({
   const [filter, setFilter] = useState<Filter>("All");
   const [when, setWhen] = useState<When>("all");
   const [query, setQuery] = useState("");
+  const [userPos, setUserPos] = useState<LatLng | null>(null);
+  const [nearMe, setNearMe] = useState(false);
+  const [locating, setLocating] = useState(false);
+
+  const toggleNearMe = () => {
+    if (nearMe) return setNearMe(false);
+    if (userPos) return setNearMe(true);
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setNearMe(true);
+        setLocating(false);
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+    );
+  };
   const [sheetSnap, setSheetSnap] = useState(1); // mobile sheet: 0 peek · 1 half · 2 full
   const [calOpen, setCalOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -110,7 +143,7 @@ export default function Experience({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const win = timeWindow(when);
-    return events.filter((e) => {
+    const list = events.filter((e) => {
       if (filter !== "All" && e.category !== filter) return false;
       if (win) {
         const t = new Date(e.date).getTime();
@@ -121,7 +154,11 @@ export default function Experience({
         .toLowerCase()
         .includes(q);
     });
-  }, [events, filter, query, when]);
+    if (nearMe && userPos) {
+      return [...list].sort((a, b) => distKm(userPos, a) - distKm(userPos, b));
+    }
+    return list;
+  }, [events, filter, query, when, nearMe, userPos]);
 
   const selected = events.find((e) => e.id === selectedId) ?? null;
 
@@ -172,12 +209,35 @@ export default function Experience({
       hoveredId={hoveredId}
       onSelect={select}
       onHover={setHoveredId}
+      userPos={nearMe ? userPos : null}
     />
   );
   const search = (
     <SearchBox query={query} setQuery={setQuery} onCommand={() => setCmdOpen(true)} />
   );
-  const timeRow = <TimeFilter when={when} setWhen={setWhen} />;
+  const timeRow = (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <TimeFilter when={when} setWhen={setWhen} />
+      </div>
+      <button
+        onClick={toggleNearMe}
+        title="Sort by distance from you"
+        aria-pressed={nearMe}
+        className={`eyebrow flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-[0.7rem] transition ${
+          nearMe
+            ? "border-transparent bg-signal text-paper"
+            : "border-line bg-canvas text-muted hover:text-ink"
+        }`}
+      >
+        <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 ${locating ? "animate-pulse" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+        </svg>
+        {locating ? "Locating…" : "Near me"}
+      </button>
+    </div>
+  );
 
   return (
     <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
@@ -464,12 +524,14 @@ function EventList({
   hoveredId,
   onSelect,
   onHover,
+  userPos,
 }: {
   events: KenyaEvent[];
   selectedId: string | null;
   hoveredId: string | null;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
+  userPos?: LatLng | null;
 }) {
   if (events.length === 0) {
     return (
@@ -488,6 +550,7 @@ function EventList({
           hovered={e.id === hoveredId}
           onClick={() => onSelect(e.id)}
           onHover={onHover}
+          km={userPos ? distKm(userPos, e) : null}
         />
       ))}
     </ul>
@@ -528,12 +591,14 @@ function EventRow({
   hovered,
   onClick,
   onHover,
+  km = null,
 }: {
   event: KenyaEvent;
   active: boolean;
   hovered: boolean;
   onClick: () => void;
   onHover: (id: string | null) => void;
+  km?: number | null;
 }) {
   const { day, month } = formatDate(event.date);
   const accent = CATEGORY_META[event.category].accent;
@@ -590,7 +655,14 @@ function EventRow({
                 "KSh "
               )}
             </span>
-            <span className="font-normal text-clay">{relativeFromNow(event.date)}</span>
+            <span className="font-normal text-clay">
+              {relativeFromNow(event.date)}
+              {km !== null && (
+                <span className="ml-1.5 text-signal">
+                  · {km < 10 ? km.toFixed(1) : Math.round(km)} km
+                </span>
+              )}
+            </span>
             {tableOffer(event) && (
               <span className="eyebrow ml-auto inline-flex items-center gap-1 rounded-full border border-signal/40 bg-signal/10 px-1.5 py-0.5 text-[0.5rem] text-signal">
                 <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="2">

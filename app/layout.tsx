@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/react";
+import PwaRegister from "@/components/PwaRegister";
 import "./globals.css";
 
 const SITE_URL = process.env.VERCEL_URL
@@ -49,7 +51,11 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        {children}
+        <PwaRegister />
+        <Analytics />
+      </body>
     </html>
   );
 }

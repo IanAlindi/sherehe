@@ -2,16 +2,39 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import NightlifeDirectory from "@/components/NightlifeDirectory";
 import { VENUES } from "@/lib/venues";
+import { venuesJsonLd } from "@/lib/schema";
+
+const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:3000";
 
 export const metadata: Metadata = {
   title: "Nairobi Nightlife — Reserve a table | Sherehe",
   description:
     "Skip the queue. Book VIP tables & bottle service at Nairobi's best clubs and lounges — Kiza, B-Club, K1 Klubhouse, Brew Bistro and more — through Sherehe.",
+  openGraph: {
+    title: "Nairobi Nightlife — Reserve the table. Skip the queue.",
+    description:
+      "VIP tables & bottle service at Nairobi's best clubs, confirmed and held by Sherehe.",
+    images: [
+      {
+        url: `/api/og?title=${encodeURIComponent("Reserve the table. Skip the queue.")}&meta=${encodeURIComponent("VIP tables · bottle service · Nairobi's best clubs")}`,
+        width: 1200,
+        height: 630,
+      },
+    ],
+  },
 };
 
 export default function NightlifePage() {
   return (
     <div className="min-h-[100dvh] bg-ink text-paper">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(venuesJsonLd(VENUES, SITE_URL)),
+        }}
+      />
       {/* Top bar */}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/10 bg-ink/80 px-5 py-3 backdrop-blur">
         <Link href="/" className="eyebrow flex items-center gap-2 text-white/60 transition hover:text-white">

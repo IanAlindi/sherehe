@@ -4,6 +4,11 @@ import { getEvents } from "@/lib/events";
 import { getNews } from "@/lib/news";
 import { formatDate } from "@/lib/format";
 import { thumb } from "@/lib/img";
+import { eventsJsonLd } from "@/lib/schema";
+
+const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:3000";
 
 export const revalidate = 900;
 
@@ -37,5 +42,16 @@ export default async function Page() {
   const [events, news] = await Promise.all([getEvents(), getNews()]);
   const live = Boolean(process.env.TICKETMASTER_API_KEY);
 
-  return <Experience events={events} news={news} live={live} />;
+  return (
+    <>
+      {/* Google event-carousel structured data */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(eventsJsonLd(events, SITE_URL)),
+        }}
+      />
+      <Experience events={events} news={news} live={live} />
+    </>
+  );
 }
